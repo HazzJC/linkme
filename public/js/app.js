@@ -1143,7 +1143,7 @@ function onSubmit(e) {
   }
   if (form.dataset.form === 'lock') {
     const q = S.view.qIdx;
-    const text = form.elements.text.value.replace(/s+/g, ' ').trim();
+    const text = form.elements.text.value.replace(/\s+/g, ' ').trim();
     S.drafts[draftKey(q)] = text;
     clearTimeout(S.draftT);
     act({ t: 'lock', q, text });
