@@ -1,0 +1,9 @@
+name = "linkme"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "public"
+
+# Card-vote backend (free tier D1). The Functions in /functions/api use this as env.DB.
+[[d1_databases]]
+binding = "DB"
+database_name = "linkme-votes"
+database_id = "7daf45ba-b575-4fb8-8439-7c6b3fbeba22"
