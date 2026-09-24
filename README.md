@@ -13,6 +13,15 @@ wins the card and a letter. First to spell **L‑I‑N‑K‑M‑E** wins.
 - **🛠️ Custom pack creator**: build your own cards in the browser, export/import JSON decks, and tick them in the lobby.
 - **Zero cost**: static files plus two tiny Pages Functions, all on Cloudflare's free tier. No Durable Objects, no game server.
 
+## 🌐 Live setup
+
+| | |
+|---|---|
+| **Play** | https://linkme-5d3.pages.dev |
+| **Pages project** | `linkme` on Cloudflare Pages (free tier) |
+| **Votes database** | D1 `linkme-votes` (`7daf45ba-b575-4fb8-8439-7c6b3fbeba22`), bound as `DB` via `wrangler.toml` |
+| **Redeploy** | `npm run deploy` (needs `npx wrangler login` once per machine) |
+
 ## How the multiplayer works (for free)
 
 The **host's browser is the game server**. Players connect to it directly over **WebRTC data
