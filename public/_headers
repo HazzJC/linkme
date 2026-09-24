@@ -2,8 +2,9 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
+# Always revalidate code so a redeploy never mixes old and new modules.
 /js/*
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache
 
 /css/*
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache

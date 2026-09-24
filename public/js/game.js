@@ -213,7 +213,8 @@ export class Game {
   join(p) {
     const res = this._addPlayer(p);
     if (res === 'ok') {
-      if (this.s.phase === 'play' && !this.s.paused) { this.settle(); this.retime(); }
+      // Late joiners jump straight into the current question.
+      this.afterRosterChange();
       this.emit();
     }
     return res;

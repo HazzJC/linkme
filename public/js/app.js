@@ -202,6 +202,10 @@ function hostSettings() {
   if (!saved) return base;
   const s = { ...base, ...saved };
   s.cats = (s.cats || []).filter((id) => CATEGORIES.some((c) => c.id === id));
+  // Switch on categories added since these settings were saved.
+  const known = new Set(saved.knownCats || CATEGORIES.map((c) => c.id).filter((id) => id !== 'lol'));
+  for (const c of CATEGORIES) if (!known.has(c.id) && !s.cats.includes(c.id)) s.cats.push(c.id);
+  s.knownCats = CATEGORIES.map((c) => c.id);
   if (!s.cats.length) s.cats = base.cats;
   const packIds = new Set(loadPacks().map((p) => p.id));
   s.packs = (s.packs || []).filter((id) => packIds.has(id));
@@ -441,6 +445,9 @@ function applyState(pub) {
   }
   const prev = S.view;
   S.view = pub;
+  if (!prev && !isHost() && pub.phase !== 'lobby' && pub.phase !== 'over') {
+    toast('Game in progress — you\'re in! Answer the current question or hit LINK IT!', 'ok');
+  }
   feedback(prev, pub);
   if (S.screen !== 'room') enterRoom();
   renderRoom();
@@ -449,7 +456,11 @@ function applyState(pub) {
 function feedback(prev, cur) {
   if (!prev) return;
   const mine = S.profile.id;
-  if (cur.phase === 'lobby' && cur.players.length > prev.players.length) sfx.join();
+  if (cur.players.length > prev.players.length) {
+    sfx.join();
+    const known = new Set(prev.players.map((p) => p.id));
+    for (const p of cur.players) if (!known.has(p.id) && p.id !== mine) floatEmoji('👋', `${p.name} joined`);
+  }
   if (cur.phase !== prev.phase || cur.cardNo !== prev.cardNo) {
     if (cur.phase === 'intro') sfx.whoosh();
     if (cur.phase === 'buzzed') {
@@ -642,7 +653,7 @@ function settingsHtml() {
       <h2>Game settings</h2>
       <div class="set">
         <div class="row"><span class="label" style="margin:0">Categories</span><span class="spacer"></span>
-          <button class="btn btn-sm" data-act="cats-all">All</button><button class="btn btn-sm" data-act="cats-none">None</button></div>
+          <button class="btn btn-sm" data-act="cats-gamer">🎮 Gamer night</button><button class="btn btn-sm" data-act="cats-all">All</button><button class="btn btn-sm" data-act="cats-none">None</button></div>
         <div class="chips">
           ${CATEGORIES.map((c) => `<button class="chip cat-chip ${s.cats.includes(c.id) ? 'on' : 'off'}" style="--c:${c.color}" data-act="cat" data-v="${c.id}" aria-pressed="${s.cats.includes(c.id)}">${c.emoji} ${esc(c.name)} <span class="count">${counts[c.id] || 0}</span></button>`).join('')}
         </div>
@@ -1069,6 +1080,7 @@ function onClick(e) {
     }
     case 'cats-all': setSetting('cats', CATEGORIES.map((c) => c.id)); break;
     case 'cats-none': setSetting('cats', []); break;
+    case 'cats-gamer': setSetting('cats', ['memes', 'gaming', 'lol']); break;
     case 'pack': {
       const packs = new Set(g.s.settings.packs);
       packs.has(el.dataset.v) ? packs.delete(el.dataset.v) : packs.add(el.dataset.v);

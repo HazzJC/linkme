@@ -14,7 +14,8 @@ First to spell **L‑I‑N‑K‑M‑E** wins.
 5. After question 4 comes the **final clue** — the shape of the link as letter tiles (e.g. `T_____ S____ a_____`), or a custom hint for pack cards. Players can press *I'm stumped* to move on.
 6. **The reveal** shows the link, the real answers, and a grid of everyone's written answers with ✓/✗ — best enjoyed on the TV.
 
-- **218 cards across 12 categories**: Pop Culture, Memes & Internet, Gaming, Biology & Nature, Music, Film & TV, Science & Space, Geography, History, Food & Drink, Sport, Words & Wordplay. The host picks which categories to play.
+- **264 cards across 13 categories**: Pop Culture, Memes & Internet, Video Games, League of Legends, Biology & Nature, Music, Film & TV, Science & Space, Geography, History, Food & Drink, Sport, Words & Wordplay. The host picks categories (or taps **🎮 Gamer night** for Video Games + League + Memes).
+- **Join any time**: friends can join mid-game from the link or QR code and jump straight into the current question.
 - **Instant lobbies**: `?room=LINK-492` links, one-click copy, native share sheet, and a QR code for phone cameras.
 - **Synchronised questions, private answers**: the host's browser runs the game and broadcasts each question; answers stay on each player's device until the reveal. Speed-up timers and 3‑2‑1 countdowns keep things moving.
 - **Two ways to name the link**: *Type it* (auto-checked, typo-tolerant, host can overturn) or *Shout it* (the host judges with ✅/❌ and can tap to peek at the answer).
@@ -94,7 +95,7 @@ what a friend group will use.
 
 ## Managing the cards
 
-The cards live in `public/js/cards-a.js` and `public/js/cards-b.js`, one row per card:
+The cards live in `public/js/cards-a.js`, `cards-b.js` and `cards-c.js` (the gamer pack), one row per card:
 
 ```js
 ['Link', 'alt answer|another alt',
