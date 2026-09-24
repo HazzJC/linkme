@@ -1,6 +1,6 @@
 // Custom card packs — stored locally, shareable as JSON files.
 import { store, uid } from './store.js';
-import { CUSTOM_COLOR } from './cards.js';
+import { CUSTOM_COLOR, autoHint } from './cards.js';
 
 export const PACK_FORMAT = 'linkme-pack';
 
@@ -25,6 +25,7 @@ export function cleanCard(c) {
     : String(c.alts || '').split(/[|,]/);
   return {
     link: str(c.link, 80),
+    hint: str(c.hint, 120),
     alts: alts.map((a) => str(a, 60)).filter(Boolean).slice(0, 12),
     clues: (Array.isArray(c.clues) ? c.clues : []).slice(0, 4).map((cl) => ({
       q: str(Array.isArray(cl) ? cl[0] : cl?.q, 240),
@@ -87,7 +88,7 @@ export function exportPack(pack) {
     version: 1,
     name: pack.name,
     emoji: pack.emoji,
-    cards: pack.cards.map((c) => ({ link: c.link, alts: c.alts, clues: c.clues })),
+    cards: pack.cards.map((c) => ({ link: c.link, ...(c.hint ? { hint: c.hint } : {}), alts: c.alts, clues: c.clues })),
   };
 }
 
@@ -125,6 +126,8 @@ export function packCards(packIds) {
         catEmoji: p.emoji || '✨',
         catColor: CUSTOM_COLOR,
         link: c.link,
+        hint: c.hint || autoHint(c.link),
+        hintAuto: !c.hint,
         alts: c.alts || [],
         clues: c.clues,
       });

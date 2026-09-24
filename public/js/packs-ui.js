@@ -59,7 +59,11 @@ export function renderPacks(root, { onBack }) {
           <label class="label">Also accept (comma separated, optional)</label>
           <input class="input" name="alts" maxlength="400" placeholder="e.g. yellow, yellow things" value="${esc((card?.alts || []).join(', '))}" />
         </div>
-        <span class="label" style="margin:0">Four clues — each answer should connect to the link</span>
+        <div>
+          <label class="label">Final clue (optional — shown after question 4)</label>
+          <input class="input" name="hint" maxlength="120" placeholder="Leave blank to show the link's letter pattern, e.g. T_____ S____" value="${esc(card?.hint || '')}" />
+        </div>
+        <span class="label" style="margin:0">Four questions — each answer should connect to the link</span>
         ${clueRows(card)}
         ${st.errors.length ? `<ul class="err-list">${st.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
         <div class="row">
@@ -216,6 +220,7 @@ export function renderPacks(root, { onBack }) {
     const fd = new FormData(form);
     const card = cleanCard({
       link: fd.get('link'),
+      hint: fd.get('hint'),
       alts: fd.get('alts'),
       clues: [0, 1, 2, 3].map((i) => ({ q: fd.get(`q${i}`), a: fd.get(`a${i}`) })),
     });
@@ -230,7 +235,7 @@ export function renderPacks(root, { onBack }) {
         const tmp = card;
         renderEditor();
         const f2 = screen.querySelector('[data-pkform]');
-        f2.link.value = tmp.link; f2.alts.value = tmp.alts.join(', ');
+        f2.link.value = tmp.link; f2.hint.value = tmp.hint; f2.alts.value = tmp.alts.join(', ');
         tmp.clues.forEach((cl, i) => { f2[`q${i}`].value = cl.q; f2[`a${i}`].value = cl.a; });
       } else {
         form.querySelector('.err-list')?.remove();

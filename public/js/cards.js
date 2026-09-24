@@ -35,6 +35,12 @@ export function slug(s) {
     .slice(0, 60) || 'card';
 }
 
+// The "further clue" shown after question 4 when a card has no written hint:
+// the shape of the link, e.g. "Taylor Swift albums" → "T_____ S____ a_____".
+export function autoHint(link) {
+  return String(link).replace(/[\p{L}\p{N}]+/gu, (w) => w[0] + '_'.repeat(w.length - 1));
+}
+
 function build() {
   const raw = { ...RAW_A, ...RAW_B };
   const cards = [];

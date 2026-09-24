@@ -1,17 +1,29 @@
 // Host-side game engine. Runs only in the host's browser and is the single
 // source of truth; everyone else renders the public snapshot it broadcasts.
+//
+// Card flow (mirrors Linkee): four questions are read one at a time. Players
+// write answers privately and lock them in — answers are NEVER revealed during
+// the card, they're your clues. Anyone can shout "Link it!" at any moment to
+// guess the link; a wrong guess puts you out until the next card. After the
+// fourth question a final clue appears. The per-question timer drains faster
+// as more players lock in, and once everyone has locked in there's a 3-2-1
+// countdown to the next question.
 import { isCorrect } from './judge.js';
 import { LETTERS, MAX_PLAYERS, COLORS } from './store.js';
 
 export const SPEEDS = {
-  relaxed: { label: 'Relaxed', q: 10000, a: 3500, final: 20000, answer: 25000 },
-  normal: { label: 'Normal', q: 7500, a: 2500, final: 15000, answer: 20000 },
-  quick: { label: 'Quick', q: 5000, a: 1800, final: 10000, answer: 15000 },
+  relaxed: { label: 'Relaxed', question: 60000, clue: 40000, answer: 25000 },
+  normal: { label: 'Normal', question: 45000, clue: 30000, answer: 20000 },
+  quick: { label: 'Quick', question: 30000, clue: 20000, answer: 15000 },
 };
+const SPEEDUP = 3; // timer runs at 1 + SPEEDUP × (fraction of players locked in)
+const COUNTDOWN_MS = 3000;
 const INTRO_MS = 2600;
 const VERDICT_MS = 2800;
-const REVEAL_MS = 16000;
-const CARD_PHASES = ['intro', 'clues', 'buzzed', 'verdict', 'reveal'];
+const REVEAL_MS = 22000;
+const WRONG_GRACE_MS = 1500;
+const CARD_PHASES = ['intro', 'play', 'buzzed', 'verdict', 'reveal'];
+export const CLUE_STAGE = 4; // qIdx 0-3 = questions, 4 = final clue
 
 export function defaultSettings(cats) {
   return {
@@ -20,7 +32,7 @@ export function defaultSettings(cats) {
     mode: 'linkme', // 'linkme' = first to spell L-I-N-K-M-E, 'points' = fixed number of cards
     length: 12,
     speed: 'normal',
-    judging: 'auto', // 'auto' = type answers, 'host' = shout it out, host judges
+    judging: 'auto', // 'auto' = type the link, 'host' = shout it out, host judges
     hostPlays: true,
     tv: false,
     skipBad: true,
@@ -35,6 +47,10 @@ function cleanName(n) {
 function cleanAvatar(a) {
   const s = String(a || '').slice(0, 8);
   return s || '🙂';
+}
+
+function cleanText(t) {
+  return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 }
 
 export class Game {
@@ -56,16 +72,18 @@ export class Game {
       cardNo: 0,
       total: 0,
       card: null,
-      clueIdx: -1,
-      stage: null,
-      pending: null,
+      qIdx: -1,
+      clock: null, // { base, remaining, rate, since } — the per-question timer
+      countdown: false,
+      locks: {}, // pid -> true for the current question
+      answers: {}, // pid -> [a0, a1, a2, a3] written answers for this card
+      out: [], // pids who guessed the link wrong this card
+      pending: null, // generic timed action (intro, countdown, verdict, reveal…)
       endsAt: 0,
       duration: 0,
       remaining: 0,
       paused: false,
-      locked: [],
       buzz: null,
-      resume: null,
       verdict: null,
       result: null,
     };
@@ -79,9 +97,14 @@ export class Game {
       if (id !== g.s.hostId) g.s.players[id].connected = false;
     }
     // Anything that was ticking is now paused; the host resumes when ready.
-    if (g.s.pending && !g.s.paused) {
-      g.s.paused = true;
-      g.s.remaining = Math.max(1500, g.s.endsAt - Date.now());
+    if (!g.s.paused) {
+      if (g.s.phase === 'play' && !g.s.countdown && g.s.clock) {
+        g.settle();
+        g.s.paused = true;
+      } else if (g.s.pending) {
+        g.s.paused = true;
+        g.s.remaining = Math.max(1500, g.s.endsAt - Date.now());
+      }
     }
     return g;
   }
@@ -93,7 +116,7 @@ export class Game {
     this.onChange();
   }
 
-  /* ---------------- timers ---------------- */
+  /* ---------------- generic timers ---------------- */
 
   schedule(ms, action) {
     clearTimeout(this.timer);
@@ -121,6 +144,52 @@ export class Game {
     if (typeof this[action] === 'function') this[action]();
   }
 
+  /* ---------------- question clock ---------------- */
+
+  // Bank elapsed time into the clock at the current rate.
+  settle() {
+    const c = this.s.clock;
+    if (!c) return;
+    const now = Date.now();
+    c.remaining = Math.max(0, c.remaining - (now - c.since) * c.rate);
+    c.since = now;
+  }
+
+  eligibleIds() {
+    return this.s.order.filter((id) => this.isEligible(id));
+  }
+
+  // Recompute the drain rate from how many players have locked in and
+  // (re)schedule the end of the question — or start the 3-2-1 countdown.
+  retime() {
+    const s = this.s;
+    if (s.phase !== 'play' || s.paused) return;
+    const elig = this.eligibleIds();
+    if (!elig.length) { this.reveal(null); return; }
+    const locked = elig.filter((id) => s.locks[id]).length;
+    if (locked === elig.length) { this.startCountdown(); return; }
+    const c = s.clock;
+    c.since = Date.now();
+    c.rate = 1 + SPEEDUP * (locked / elig.length);
+    const ms = c.remaining / c.rate;
+    s.countdown = false;
+    this.schedule(ms, 'advance');
+  }
+
+  startCountdown() {
+    const s = this.s;
+    this.settle();
+    s.countdown = true;
+    this.schedule(COUNTDOWN_MS, 'advance');
+  }
+
+  cancelCountdown() {
+    const s = this.s;
+    if (!s.countdown) return;
+    s.countdown = false;
+    s.clock.since = Date.now();
+  }
+
   /* ---------------- players ---------------- */
 
   _addPlayer(p) {
@@ -143,7 +212,10 @@ export class Game {
 
   join(p) {
     const res = this._addPlayer(p);
-    if (res === 'ok') this.emit();
+    if (res === 'ok') {
+      if (this.s.phase === 'play' && !this.s.paused) { this.settle(); this.retime(); }
+      this.emit();
+    }
     return res;
   }
 
@@ -151,6 +223,7 @@ export class Game {
     const pl = this.s.players[pid];
     if (!pl || pl.connected === connected) return;
     pl.connected = connected;
+    this.afterRosterChange();
     this.emit();
   }
 
@@ -159,18 +232,30 @@ export class Game {
     if (!s.players[pid] || pid === s.hostId) return;
     if (s.phase === 'buzzed' && s.buzz?.pid === pid) this.setVerdict(pid, '', false, true);
     delete s.players[pid];
+    delete s.locks[pid];
     s.order = s.order.filter((id) => id !== pid);
-    s.locked = s.locked.filter((id) => id !== pid);
+    s.out = s.out.filter((id) => id !== pid);
+    this.afterRosterChange();
     this.emit();
+  }
+
+  // Someone arrived/left mid-question: the lock-in fraction changed.
+  afterRosterChange() {
+    const s = this.s;
+    if (s.phase !== 'play' || s.paused) return;
+    if (s.countdown) {
+      const elig = this.eligibleIds();
+      if (elig.length && elig.every((id) => s.locks[id])) return; // countdown still valid
+      this.cancelCountdown();
+    } else {
+      this.settle();
+    }
+    this.retime();
   }
 
   isEligible(pid) {
     const pl = this.s.players[pid];
-    return !!pl && pl.connected && !this.s.locked.includes(pid);
-  }
-
-  anyEligible() {
-    return this.s.order.some((id) => this.isEligible(id));
+    return !!pl && pl.connected && !this.s.out.includes(pid);
   }
 
   /* ---------------- settings ---------------- */
@@ -194,12 +279,6 @@ export class Game {
     this.emit();
   }
 
-  updateHostProfile(p) {
-    this.host = p;
-    const pl = this.s.players[this.s.hostId];
-    if (pl) { pl.name = cleanName(p.name); pl.avatar = cleanAvatar(p.avatar); this.emit(); }
-  }
-
   /* ---------------- flow ---------------- */
 
   start() {
@@ -215,7 +294,6 @@ export class Game {
       s.players[id].score = 0;
       s.players[id].letters = 0;
     }
-    // Drop anyone who left while in the lobby.
     s.order = s.order.filter((id) => s.players[id].connected || id === s.hostId);
     for (const id of Object.keys(s.players)) if (!s.order.includes(id)) delete s.players[id];
     this.nextCard();
@@ -231,56 +309,81 @@ export class Game {
   nextCard() {
     const s = this.s;
     this.clearTimer();
-    s.verdict = null;
-    s.result = null;
-    s.buzz = null;
-    s.resume = null;
-    s.locked = [];
+    Object.assign(s, { verdict: null, result: null, buzz: null, locks: {}, answers: {}, out: [], clock: null, countdown: false });
     if (this.isOver() || !s.deck.length) return this.finish();
     s.card = s.deck.shift();
     s.cardNo++;
     s.phase = 'intro';
-    s.clueIdx = -1;
-    s.stage = null;
-    this.schedule(INTRO_MS, 'firstClue');
+    s.qIdx = -1;
+    this.schedule(INTRO_MS, 'firstQuestion');
     this.emit();
   }
 
-  firstClue() { this.beginClue(0); }
+  firstQuestion() { this.beginQuestion(0); }
 
-  beginClue(i) {
+  beginQuestion(i) {
     const s = this.s;
-    s.phase = 'clues';
-    s.clueIdx = i;
-    s.stage = 'q';
-    this.schedule(this.sp.q, 'showAnswer');
-    this.emit();
-  }
-
-  showAnswer() {
-    this.s.stage = 'a';
-    this.schedule(this.sp.a, 'advance');
+    s.phase = 'play';
+    s.qIdx = i;
+    s.locks = {};
+    s.countdown = false;
+    const base = i < CLUE_STAGE ? this.sp.question : this.sp.clue;
+    s.clock = { base, remaining: base, rate: 1, since: Date.now() };
+    this.retime();
     this.emit();
   }
 
   advance() {
     const s = this.s;
-    if (s.clueIdx < 3) return this.beginClue(s.clueIdx + 1);
-    s.stage = 'final';
-    this.schedule(this.sp.final, 'timeUp');
+    if (s.phase !== 'play') return;
+    if (s.qIdx < CLUE_STAGE) return this.beginQuestion(s.qIdx + 1);
+    this.reveal(null);
+  }
+
+  // Player writes an answer (or, on the final clue, says they're stumped).
+  lock(pid, q, text) {
+    const s = this.s;
+    if (s.phase !== 'play' || q !== s.qIdx || !this.isEligible(pid) || s.locks[pid]) return;
+    if (q < CLUE_STAGE) this.writeAnswer(pid, q, text);
+    s.locks[pid] = true;
+    if (!s.paused) { this.settle(); this.retime(); }
     this.emit();
   }
 
-  timeUp() { this.reveal(null); }
+  unlock(pid, q) {
+    const s = this.s;
+    if (s.phase !== 'play' || q !== s.qIdx || !s.locks[pid]) return;
+    delete s.locks[pid];
+    if (!s.paused) {
+      if (s.countdown) this.cancelCountdown(); else this.settle();
+      this.retime();
+    }
+    this.emit();
+  }
+
+  // Unlocked, in-progress typing — kept so the end-of-card sheet shows it.
+  draft(pid, q, text) {
+    const s = this.s;
+    if (s.phase === 'lobby' || q !== s.qIdx || q >= CLUE_STAGE || s.locks[pid] || !s.players[pid]) return;
+    this.writeAnswer(pid, q, text);
+  }
+
+  writeAnswer(pid, q, text) {
+    const s = this.s;
+    if (!s.answers[pid]) s.answers[pid] = ['', '', '', ''];
+    s.answers[pid][q] = cleanText(text);
+  }
 
   buzz(pid) {
     const s = this.s;
-    if (s.phase !== 'clues' || s.paused || !this.isEligible(pid)) return false;
-    s.resume = { action: s.pending, remaining: Math.max(0, s.endsAt - Date.now()) };
-    this.clearTimer();
+    if (s.phase !== 'play' || s.paused || !this.isEligible(pid)) return false;
+    if (s.countdown) this.cancelCountdown(); else this.settle();
+    clearTimeout(this.timer);
+    s.pending = null;
     s.phase = 'buzzed';
     s.buzz = { pid, at: Date.now() };
     if (s.settings.judging === 'auto') this.schedule(this.sp.answer, 'answerTimeout');
+    else { s.endsAt = 0; s.duration = 0; }
     this.emit();
     return true;
   }
@@ -325,14 +428,15 @@ export class Game {
     const v = s.verdict;
     if (!v) return;
     if (v.correct && s.players[v.pid]) return this.reveal(v.pid);
-    if (!s.locked.includes(v.pid)) s.locked.push(v.pid);
+    if (!s.out.includes(v.pid)) s.out.push(v.pid);
+    delete s.locks[v.pid];
     s.buzz = null;
     s.verdict = null;
-    if (!this.anyEligible()) return this.reveal(null);
-    const r = s.resume || { action: 'advance', remaining: 0 };
-    s.resume = null;
-    s.phase = 'clues';
-    this.schedule(r.remaining + 1200, r.action || 'advance');
+    s.phase = 'play';
+    const c = s.clock;
+    c.remaining = Math.min(c.base, c.remaining + WRONG_GRACE_MS);
+    c.since = Date.now();
+    this.retime();
     this.emit();
   }
 
@@ -341,10 +445,25 @@ export class Game {
     this.clearTimer();
     s.phase = 'reveal';
     s.buzz = null;
-    const result = { winner: null, points: 0, letter: null, cardId: s.card.id };
+    s.countdown = false;
+    const clues = s.card.clues;
+    const result = {
+      winner: null,
+      points: 0,
+      letter: null,
+      cardId: s.card.id,
+      sheet: s.order.map((pid) => {
+        const answers = s.answers[pid] || ['', '', '', ''];
+        return {
+          pid,
+          answers,
+          correct: answers.map((a, i) => !!a && isCorrect(a, { link: clues[i].a, alts: [] })),
+        };
+      }),
+    };
     const p = winner && s.players[winner];
     if (p) {
-      const pts = 4 - Math.max(0, Math.min(3, s.clueIdx));
+      const pts = 4 - Math.max(0, Math.min(3, s.qIdx));
       p.score += pts;
       result.winner = winner;
       result.points = pts;
@@ -362,10 +481,7 @@ export class Game {
   finish() {
     const s = this.s;
     this.clearTimer();
-    s.phase = 'over';
-    s.card = null;
-    s.buzz = null;
-    s.verdict = null;
+    Object.assign(s, { phase: 'over', card: null, buzz: null, verdict: null, clock: null, countdown: false });
     this.emit();
   }
 
@@ -373,27 +489,30 @@ export class Game {
 
   skip() {
     const s = this.s;
-    if (s.phase === 'intro') return this.run('firstClue');
-    if (s.phase === 'clues' && s.pending) { const a = s.pending; clearTimeout(this.timer); return this.run(a); }
+    if (s.phase === 'intro') { clearTimeout(this.timer); return this.run('firstQuestion'); }
+    if (s.phase === 'play') { clearTimeout(this.timer); s.paused = false; return this.advance(); }
     if (s.phase === 'verdict') { clearTimeout(this.timer); return this.run('applyVerdict'); }
     if (s.phase === 'reveal') { clearTimeout(this.timer); return this.run('nextCard'); }
   }
 
   togglePause() {
     const s = this.s;
-    if (!s.pending || !['intro', 'clues', 'reveal'].includes(s.phase)) return;
+    if (!['intro', 'play', 'reveal'].includes(s.phase)) return;
+    const onClock = s.phase === 'play' && !s.countdown;
     if (s.paused) {
-      this.schedule(s.remaining, s.pending);
+      s.paused = false;
+      if (onClock) { s.clock.since = Date.now(); this.retime(); } else if (s.pending) this.schedule(s.remaining, s.pending);
     } else {
+      if (onClock) this.settle();
+      else s.remaining = Math.max(0, s.endsAt - Date.now());
       clearTimeout(this.timer);
-      s.remaining = Math.max(0, s.endsAt - Date.now());
       s.paused = true;
     }
     this.emit();
   }
 
   skipCard() {
-    if (['intro', 'clues', 'buzzed', 'verdict'].includes(this.s.phase)) this.reveal(null);
+    if (['intro', 'play', 'buzzed', 'verdict'].includes(this.s.phase)) this.reveal(null);
   }
 
   endGame() {
@@ -403,14 +522,7 @@ export class Game {
   toLobby() {
     const s = this.s;
     this.clearTimer();
-    s.phase = 'lobby';
-    s.card = null;
-    s.deck = [];
-    s.cardNo = 0;
-    s.result = null;
-    s.verdict = null;
-    s.buzz = null;
-    s.locked = [];
+    Object.assign(s, { phase: 'lobby', card: null, deck: [], cardNo: 0, result: null, verdict: null, buzz: null, out: [], locks: {}, answers: {}, clock: null, countdown: false });
     s.order = s.order.filter((id) => s.players[id].connected || id === s.hostId);
     for (const id of Object.keys(s.players)) if (!s.order.includes(id)) delete s.players[id];
     for (const id of s.order) { s.players[id].score = 0; s.players[id].letters = 0; }
@@ -422,27 +534,35 @@ export class Game {
   publicState() {
     const s = this.s;
     const c = s.card;
+    const now = Date.now();
     let card = null;
     if (c && CARD_PHASES.includes(s.phase)) {
       const all = s.phase === 'reveal';
       card = {
         id: c.id,
         custom: !!c.custom,
-        cat: c.cat,
         catName: c.catName,
         catEmoji: c.catEmoji,
         catColor: c.catColor,
+        questions: c.clues.map((cl, i) => (all || i <= s.qIdx ? cl.q : null)),
+        answers: all ? c.clues.map((cl) => cl.a) : null,
+        hint: all || s.qIdx >= CLUE_STAGE ? c.hint : null,
+        hintAuto: !!c.hintAuto,
         link: all ? c.link : null,
-        clues: c.clues.map((cl, i) => ({
-          q: all || i <= s.clueIdx ? cl.q : null,
-          a: all || i < s.clueIdx || (i === s.clueIdx && (s.stage === 'a' || s.stage === 'final')) ? cl.a : null,
-        })),
       };
+    }
+    const elig = s.phase === 'lobby' ? [] : this.eligibleIds();
+    let timer = null;
+    if (s.phase === 'play' && s.clock && !s.countdown) {
+      const rem = s.paused ? s.clock.remaining : Math.max(0, s.clock.remaining - (now - s.clock.since) * s.clock.rate);
+      timer = { kind: 'clock', base: s.clock.base, rate: s.clock.rate, endsAt: now + rem / s.clock.rate, remaining: rem };
+    } else if (s.pending || (s.paused && s.remaining)) {
+      timer = { kind: s.countdown ? 'countdown' : 'plain', base: s.duration, rate: 1, endsAt: s.endsAt, remaining: s.paused ? s.remaining : Math.max(0, s.endsAt - now) };
     }
     return {
       t: 'state',
       seq: s.seq,
-      now: Date.now(),
+      now,
       code: s.code,
       phase: s.phase,
       hostId: s.hostId,
@@ -457,16 +577,20 @@ export class Game {
       },
       players: s.order.map((id) => {
         const p = s.players[id];
-        return { id, name: p.name, avatar: p.avatar, color: p.color, score: p.score, letters: p.letters, connected: p.connected, locked: s.locked.includes(id) };
+        return {
+          id, name: p.name, avatar: p.avatar, color: p.color, score: p.score, letters: p.letters, connected: p.connected,
+          out: s.out.includes(id),
+          lockedIn: !!s.locks[id],
+        };
       }),
+      lockCount: elig.filter((id) => s.locks[id]).length,
+      eligibleCount: elig.length,
       cardNo: s.cardNo,
       total: s.settings.mode === 'points' ? s.total : null,
       card,
-      clueIdx: s.clueIdx,
-      stage: s.stage,
-      endsAt: s.endsAt,
-      duration: s.duration,
-      remaining: s.paused ? s.remaining : Math.max(0, s.endsAt - Date.now()),
+      qIdx: s.qIdx,
+      countdown: s.countdown,
+      timer,
       paused: s.paused,
       buzz: s.buzz,
       verdict: s.verdict,

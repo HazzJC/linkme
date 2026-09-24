@@ -1,13 +1,23 @@
 # 🔗 LinkMe — four clues, one link
 
 A party quiz for up to 16 friends, inspired by the board game **Linkee**. Each card has four
-trivia questions. Their answers share a hidden link, and the first person to buzz in with it
-wins the card and a letter. First to spell **L‑I‑N‑K‑M‑E** wins.
+trivia questions, read one at a time. Everyone **writes their answers down privately** — the
+answers are never revealed during the card, because they're the clues. All four answers share a
+hidden link: the first person to hit **🔗 LINK IT!** and name it wins the card and a letter.
+First to spell **L‑I‑N‑K‑M‑E** wins.
+
+### How a card plays
+1. **Question 1** appears on every screen. Players type an answer and hit **🔒 Lock in** (you can unlock to change it).
+2. Each question has a long timer (45s on Normal) that **drains faster as more players lock in** — up to 4× when nearly everyone has.
+3. When **everyone** still in has locked in, a **3‑2‑1 countdown** moves to the next question.
+4. At any moment, anyone can hit **🔗 LINK IT!** and type the link. Earlier is worth more (4 pts on Q1 → 1 pt at the final clue). A wrong link puts you out until the next card; the timer pauses while someone is guessing.
+5. After question 4 comes the **final clue** — the shape of the link as letter tiles (e.g. `T_____ S____ a_____`), or a custom hint for pack cards. Players can press *I'm stumped* to move on.
+6. **The reveal** shows the link, the real answers, and a grid of everyone's written answers with ✓/✗ — best enjoyed on the TV.
 
 - **218 cards across 12 categories**: Pop Culture, Memes & Internet, Gaming, Biology & Nature, Music, Film & TV, Science & Space, Geography, History, Food & Drink, Sport, Words & Wordplay. The host picks which categories to play.
 - **Instant lobbies**: `?room=LINK-492` links, one-click copy, native share sheet, and a QR code for phone cameras.
-- **Synchronised clue reveals and buzz-in**: the host's browser runs the game and broadcasts every reveal. Players buzz from any phone or desktop (tap the button or press **Space**).
-- **Two answer modes**: *Type it* (auto-checked, typo-tolerant, host can overturn) or *Shout it* (the host judges with ✅/❌ and can hold to peek at the answer).
+- **Synchronised questions, private answers**: the host's browser runs the game and broadcasts each question; answers stay on each player's device until the reveal. Speed-up timers and 3‑2‑1 countdowns keep things moving.
+- **Two ways to name the link**: *Type it* (auto-checked, typo-tolerant, host can overturn) or *Shout it* (the host judges with ✅/❌ and can tap to peek at the answer).
 - **📺 TV screen mode**: the host's screen becomes the big display with a huge QR code, big clues and floating emoji reactions. Everyone else buzzes on their phones.
 - **👍/👎 card ratings** stored in Cloudflare D1. A rankings page shows the best and worst cards and exports a CSV. Cards the crowd votes down are skipped automatically.
 - **🛠️ Custom pack creator**: build your own cards in the browser, export/import JSON decks, and tick them in the lobby.
@@ -109,6 +119,7 @@ The cards live in `public/js/cards-a.js` and `public/js/cards-b.js`, one row per
   "cards": [
     {
       "link": "Things that are yellow",
+      "hint": "Think colours",
       "alts": ["yellow"],
       "clues": [
         { "q": "What fruit do monkeys famously love?", "a": "Banana" },
@@ -121,7 +132,7 @@ The cards live in `public/js/cards-a.js` and `public/js/cards-b.js`, one row per
 }
 ```
 
-A bare array of cards, or the compact row format above, also imports. Custom packs are stored
+`hint` is optional — without it the final clue shows the link's letter pattern. A bare array of cards, or the compact row format above, also imports. Custom packs are stored
 in the host's browser, so only the host needs the pack. Custom cards aren't sent to the rankings
 backend.
 

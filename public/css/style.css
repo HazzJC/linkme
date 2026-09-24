@@ -264,8 +264,11 @@ textarea.input { min-height: 90px; resize: vertical; font-size: .95rem; line-hei
 .pl .sc { margin-left: auto; font-family: var(--mono); font-weight: 700; font-size: 1.05rem; color: var(--sun); padding-left: .4rem; }
 .pl.me { border-color: var(--sun); background: rgba(255,201,60,.12); }
 .pl.off { opacity: .45; }
-.pl.locked .av { filter: grayscale(1); }
-.pl.locked::after { content: '🔒'; position: absolute; left: 30px; top: -6px; font-size: .9rem; }
+.pl.out { opacity: .55; }
+.pl.out .av { filter: grayscale(1); }
+.pl.out::after { content: '❌'; position: absolute; left: 30px; top: -6px; font-size: .85rem; }
+.pl.lockedin { border-color: var(--teal); background: rgba(25,211,197,.14); }
+.pl.lockedin::after { content: '🔒'; position: absolute; left: 30px; top: -6px; font-size: .85rem; animation: letter-pop .5s cubic-bezier(.2, 1.8, .4, 1); }
 .pl.buzzing { background: var(--pink); border-color: var(--ink); transform: scale(1.04); box-shadow: var(--shadow-sm); }
 .pl.buzzing .sc { color: #fff; }
 .pl.leader .av::after { content: '👑'; position: absolute; top: -12px; left: 12px; font-size: .95rem; transform: rotate(-15deg); }
@@ -619,3 +622,73 @@ body.tv .float-emoji { font-size: 4.5rem; }
   .pl .av { width: 32px; height: 32px; font-size: 1.1rem; }
   .buzzer { height: 88px; }
 }
+
+/* ---------- Written answers, lock-in & link-it ---------- */
+.lock-count { display: inline-flex; align-items: center; gap: .3em; font-weight: 800; font-size: .85rem; color: var(--teal); background: rgba(25,211,197,.12); border: 2px solid rgba(25,211,197,.4); border-radius: 999px; padding: .25em .75em; }
+.rate-chip { font-family: var(--mono); font-weight: 700; font-size: .8rem; color: var(--ink); background: var(--sun); border: 2px solid var(--ink); border-radius: 8px; padding: .1em .45em; animation: pulse 1s infinite; }
+.timer.fast .fill { background: linear-gradient(90deg, var(--sun), var(--orange) 60%, var(--pink)); }
+
+.clue .mine {
+  justify-self: start; display: inline-flex; align-items: center; gap: .35em;
+  background: #fff3b0; color: var(--ink); border: 2px dashed #c9a400; border-radius: 10px;
+  padding: .3em .7em; font-weight: 700; font-size: .95rem; transform: rotate(-1deg);
+  font-family: 'Bricolage Grotesque', cursive;
+}
+.clue .mine.empty { background: transparent; border-color: #d8ccb4; color: #9a8f7a; font-style: italic; }
+
+.lock-form { display: flex; gap: 8px; width: 100%; }
+.lock-form .input { flex: 1; min-width: 0; font-size: 1.15rem; min-height: 56px; }
+.lock-form .btn { min-height: 56px; }
+.lock-status {
+  width: 100%; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; justify-content: center;
+  background: rgba(25,211,197,.14); border: 2px solid var(--teal); border-radius: 14px; padding: .6rem .9rem;
+  font-weight: 700; color: var(--paper);
+}
+.lock-status b { color: var(--sun); }
+
+.buzzer.shout { height: auto; min-height: 72px; padding: .4em 1em; display: grid; place-items: center; line-height: 1; font-size: clamp(1.5rem, 6vw, 2.1rem); }
+.buzzer.shout small { display: block; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; opacity: .85; text-shadow: none; margin-top: .3em; font-weight: 700; }
+
+.hint-card {
+  grid-column: 1 / -1; background: var(--ink-3); border: 3px dashed var(--sun); border-radius: var(--r);
+  padding: 14px 16px; display: grid; gap: .6rem; justify-items: center; text-align: center;
+  animation: slam .55s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+.hint-card .kicker { font-weight: 800; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--sun); }
+.hint-text { font-size: 1.25rem; font-weight: 700; }
+.hint-tiles { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; justify-content: center; }
+.hint-tiles .hw { display: inline-flex; gap: 3px; }
+.hint-tiles i, .hint-tiles b {
+  font-style: normal; display: inline-grid; place-items: center; width: 1.6em; height: 1.9em;
+  border-radius: 6px; font-weight: 800; font-size: clamp(.85rem, 2.6vw, 1.2rem);
+}
+.hint-tiles i { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.hint-tiles i.blank { background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.35); box-shadow: none; }
+.hint-tiles b { color: var(--paper); width: auto; }
+body.tv .hint-tiles i, body.tv .hint-tiles b { font-size: clamp(1rem, 2vw, 2.2rem); }
+
+.countdown-banner {
+  display: flex; align-items: center; justify-content: center; gap: .7rem; flex-wrap: wrap;
+  padding: .7rem 1rem; border-radius: var(--r); border: var(--line); box-shadow: var(--shadow);
+  background: var(--teal); color: var(--ink); font-weight: 800; font-size: 1.15rem;
+  animation: banner-in .35s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+.countdown { display: inline-grid; place-items: center; width: 2.2em; height: 2.2em; border-radius: 50%; background: var(--ink); color: var(--sun); font-family: var(--mono); font-size: 1.5rem; }
+.countdown.bump { animation: slam .45s cubic-bezier(.2, 1.6, .4, 1); }
+body.tv .countdown-banner { font-size: clamp(1.2rem, 2.2vw, 2.6rem); }
+
+/* End-of-card answer sheet */
+.sheet-wrap { overflow-x: auto; border-radius: var(--r); border: var(--line); box-shadow: var(--shadow); background: var(--paper); text-align: left; animation: screen-in .5s .7s both; }
+.sheet { border-collapse: collapse; width: 100%; color: var(--ink); font-size: .92rem; }
+.sheet th, .sheet td { padding: .55rem .7rem; border-bottom: 2px solid #eadfca; vertical-align: middle; }
+.sheet thead th { background: var(--ink); color: var(--sun); font-weight: 800; white-space: nowrap; font-size: .9rem; }
+.sheet thead th .qn { display: block; font-size: .65rem; letter-spacing: .12em; color: var(--muted); }
+.sheet tbody th { white-space: nowrap; font-weight: 800; text-align: left; }
+.sheet tbody th .av { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--pc); border: 2px solid var(--ink); margin-right: .45rem; vertical-align: middle; }
+.sheet td.ok { background: #d4ffe5; font-weight: 700; }
+.sheet td.ok::after { content: ' ✓'; color: #0a8f45; font-weight: 800; }
+.sheet td.no { background: #ffe1e1; }
+.sheet td.blank { color: #b0a58f; text-align: center; }
+.sheet td.tot { font-family: var(--mono); font-weight: 700; text-align: center; }
+.sheet tr.me th, .sheet tr.me td.tot { background: #fff3b0; }
+body.tv .sheet { font-size: clamp(.95rem, 1.3vw, 1.5rem); }

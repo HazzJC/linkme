@@ -1,7 +1,7 @@
 import { store, getProfile, saveProfile, voterId, AVATARS, LETTERS, MAX_PLAYERS, shuffle } from './store.js';
 import { HostNet, ClientNet, newRoomCode, normalizeCode } from './net.js';
-import { Game, defaultSettings, SPEEDS } from './game.js';
-import { CATEGORIES, CARDS, catInfo, countByCat } from './cards.js';
+import { Game, defaultSettings, SPEEDS, CLUE_STAGE } from './game.js';
+import { CATEGORIES, CARDS, catInfo, countByCat, autoHint } from './cards.js';
 import { loadPacks, packCards } from './packs.js';
 import { sfx, unlockAudio, isMuted, setMuted } from './sfx.js';
 import { esc, patch, toast, modal, confirmModal, copyText, qrSvg, floatEmoji, confetti } from './ui.js';
@@ -29,6 +29,8 @@ const S = {
   lastReact: {},
   myLastReact: 0,
   lastTick: null,
+  drafts: {}, // `${room}:${card}:${question}` -> my written answer
+  draftT: null,
 };
 
 /* ================================================================ helpers */
@@ -149,17 +151,19 @@ function showHelp() {
     <div class="how">
       <h2>How to play LinkMe</h2>
       <ol>
-        <li>Each card has <b>four trivia questions</b>. They're revealed one at a time, then their answers.</li>
-        <li>All four answers share a hidden <b>link</b>. Work it out and <b>BUZZ</b>!</li>
-        <li>Buzz early for more points: <b>4 pts</b> on clue 1, down to <b>1 pt</b> once all four are showing.</li>
-        <li>Wrong guess? You're locked out until the next card — the clues carry on for everyone else.</li>
-        <li>Every card you win earns a letter. In <b>Race to LINKME</b>, the first to spell <b>L-I-N-K-M-E</b> wins.</li>
-        <li>After each card, vote 👍 or 👎 — bad cards get dropped from future games.</li>
+        <li>Each card has <b>four questions</b>, shown one at a time. <b>Write your answer</b> and hit <b>🔒 Lock in</b>. Nobody sees the answers until the end — they're your clues.</li>
+        <li>The four answers share a hidden <b>link</b>. The moment you think you know it, hit <b>🔗 LINK IT!</b> and type it in.</li>
+        <li>Link it early for more points: <b>4 pts</b> during question 1, down to <b>1 pt</b> at the final clue.</li>
+        <li>Wrong link? You're out until the next card — everyone else plays on.</li>
+        <li>The timer speeds up as more players lock in. When <b>everyone</b> has locked in, it's <b>3‑2‑1</b> and on to the next question.</li>
+        <li>After question 4 comes a <b>final clue</b> showing the shape of the link.</li>
+        <li>Win a card, earn a letter. In <b>Race to LINKME</b>, the first to spell <b>L‑I‑N‑K‑M‑E</b> wins.</li>
+        <li>At the end of each card, see everyone's answers — then vote 👍 or 👎 on the card.</li>
       </ol>
       <div class="example">
-        <b>Example:</b> Red · 1989 · Fearless · Folklore → the link is <b>Taylor Swift albums</b>.
+        <b>Example:</b> the answers are Red · 1989 · Fearless · Folklore → the link is <b>Taylor Swift albums</b>.
       </div>
-      <p class="small" style="margin-top:1rem"><b>Living room?</b> Host on a laptop hooked up to the TV, switch on <b>TV screen mode</b>, and everyone buzzes from their phones by scanning the QR code.</p>
+      <p class="small" style="margin-top:1rem"><b>Living room?</b> Host on a laptop hooked up to the TV, switch on <b>TV screen mode</b>, and everyone plays from their phones by scanning the QR code.</p>
     </div>`);
 }
 
@@ -220,7 +224,7 @@ function buildDeck(settings) {
   if (settings.skipBad) pool = pool.filter((c) => !isBad(c.id));
   pool = pool.map((c) => {
     const ci = catInfo(c.cat);
-    return { ...c, catName: ci.name, catEmoji: ci.emoji, catColor: ci.color };
+    return { ...c, catName: ci.name, catEmoji: ci.emoji, catColor: ci.color, hint: c.hint || autoHint(c.link), hintAuto: !c.hint };
   });
   const custom = packCards(settings.packs || []);
   const played = new Set(store.get('played', []));
@@ -339,6 +343,9 @@ function handleAction(pid, msg) {
   const g = S.game;
   switch (msg.t) {
     case 'buzz': g.buzz(pid); break;
+    case 'lock': g.lock(pid, Number(msg.q), msg.text); break;
+    case 'unlock': g.unlock(pid, Number(msg.q)); break;
+    case 'draft': g.draft(pid, Number(msg.q), msg.text); break;
     case 'answer': g.answer(pid, msg.text); break;
     case 'react': {
       const now = Date.now();
@@ -462,9 +469,10 @@ function feedback(prev, cur) {
   } else if (cur.phase === 'verdict' && prev.verdict && cur.verdict?.overturned && cur.verdict.correct !== prev.verdict.correct) {
     if (cur.verdict.correct) sfx.right(); else sfx.wrong();
   }
-  if (cur.phase === 'clues' && (cur.clueIdx !== prev.clueIdx || cur.stage !== prev.stage || prev.phase === 'intro')) {
-    if (cur.stage === 'q') sfx.clue();
-    else if (cur.stage === 'a') sfx.answer();
+  if (cur.phase === 'play' && (cur.qIdx !== prev.qIdx || prev.phase === 'intro')) {
+    if (cur.qIdx >= CLUE_STAGE) sfx.reveal(); else sfx.clue();
+  } else if (cur.phase === 'play' && cur.lockCount > prev.lockCount) {
+    sfx.pop();
   }
 }
 
@@ -515,7 +523,14 @@ function renderRoom() {
   if (group === 'card') renderCard(v);
   if (group === 'over') patch(document.getElementById('s-over'), overHtml(v));
 
-  patch(document.getElementById('action'), actionHtml(v));
+  const hadFocus = document.activeElement?.id === 'q-input';
+  if (patch(document.getElementById('action'), actionHtml(v))) {
+    const qi = document.getElementById('q-input');
+    if (qi) {
+      qi.value = myAnswer(v.qIdx);
+      if (hadFocus || !isTouch()) qi.focus();
+    }
+  }
   patch(document.getElementById('hostbar'), isHost() ? hostbarHtml(v) : '');
 
   const ans = document.getElementById('answer-input');
@@ -538,11 +553,11 @@ function headerHtml(v) {
 }
 
 function boardHtml(v) {
-  const sorted = [...v.players].sort((a, b) => b.score - a.score || b.letters - a.letters);
+  const sorted = [...v.players].sort((a, b) => b.letters - a.letters || b.score - a.score);
   const top = sorted[0]?.score > 0 ? sorted[0].score : -1;
   const popFor = v.phase === 'reveal' ? v.result?.winner : null;
   return sorted.map((p) => `
-    <div class="pl ${p.id === S.profile.id ? 'me' : ''} ${p.connected ? '' : 'off'} ${p.locked ? 'locked' : ''} ${v.buzz?.pid === p.id || (v.phase === 'verdict' && v.verdict?.pid === p.id) ? 'buzzing' : ''} ${p.score === top ? 'leader' : ''}" style="--pc:${p.color}">
+    <div class="pl ${p.id === S.profile.id ? 'me' : ''} ${p.connected ? '' : 'off'} ${p.out ? 'out' : ''} ${p.lockedIn && v.phase === 'play' ? 'lockedin' : ''} ${v.buzz?.pid === p.id || (v.phase === 'verdict' && v.verdict?.pid === p.id) ? 'buzzing' : ''} ${p.score === top ? 'leader' : ''}" style="--pc:${p.color}">
       <span class="av">${esc(p.avatar)}</span>
       <span class="meta">
         <span class="nm">${esc(p.name)}</span>
@@ -664,79 +679,116 @@ function settingsHtml() {
 
 /* ---------------- in-card ---------------- */
 
+function draftKey(q, v = S.view) {
+  return `${v?.code}:${v?.cardNo}:${q}`;
+}
+
+function myAnswer(q) {
+  return S.drafts[draftKey(q)] || '';
+}
+
+function isTouch() {
+  return window.matchMedia('(pointer: coarse)').matches;
+}
+
+function hintHtml(card) {
+  if (!card.hint) return '';
+  const body = card.hintAuto
+    ? `<div class="hint-tiles" aria-label="${esc(card.hint)}">${card.hint.split(' ').map((word) => `<span class="hw">${[...word].map((ch) => (ch === '_' ? '<i class="blank"></i>' : /[\p{L}\p{N}]/u.test(ch) ? `<i>${esc(ch)}</i>` : `<b>${esc(ch)}</b>`)).join('')}</span>`).join('')}</div>`
+    : `<div class="hint-text">${esc(card.hint)}</div>`;
+  return `<div class="hint-card"><div class="kicker">🔎 Final clue</div>${body}</div>`;
+}
+
 function renderCard(v) {
   const c = v.card;
   if (!c) return;
   const stage = document.getElementById('stage');
   stage.style.setProperty('--cat', c.catColor);
   const playerOnTv = !isHost() && v.settings.tv;
-  const pts = 4 - Math.max(0, Math.min(3, v.clueIdx));
+  const inPlay = ['play', 'buzzed', 'verdict'].includes(v.phase);
+  const pts = 4 - Math.max(0, Math.min(3, v.qIdx));
+  const stageLabel = v.qIdx >= CLUE_STAGE ? '🔎 Final clue' : `Question ${v.qIdx + 1} of 4`;
 
   patch(document.getElementById('s-head'), `
     <div class="stage-head">
       <span class="cat-badge">${esc(c.catEmoji)} ${esc(c.catName)}</span>
-      ${v.phase === 'clues' || v.phase === 'buzzed' || v.phase === 'verdict'
-        ? `<span class="cat-badge" style="--cat:var(--paper)">⚡ Worth ${pts} pt${pts === 1 ? '' : 's'}</span>` : ''}
-      ${playerOnTv ? '<span class="look-tv">📺 Clues are on the big screen</span>' : ''}
+      ${inPlay ? `<span class="cat-badge" style="--cat:var(--paper)">${stageLabel}</span>
+        <span class="cat-badge" style="--cat:var(--sun)">⚡ Link it now: ${pts} pt${pts === 1 ? '' : 's'}</span>` : ''}
+      ${inPlay && v.eligibleCount ? `<span class="lock-count">🔒 ${v.lockCount}/${v.eligibleCount} locked in</span>` : ''}
+      ${playerOnTv ? '<span class="look-tv">📺 Questions are on the big screen</span>' : ''}
     </div>`);
 
+  const t = v.timer;
   let timer = '';
-  if (v.endsAt && ['intro', 'clues', 'buzzed', 'reveal'].includes(v.phase) || v.paused) {
-    timer = `<div class="row" style="flex-wrap:nowrap"><div class="timer ${v.paused ? 'paused' : ''}" style="flex:1" data-end="${v.endsAt}" data-dur="${v.duration}" data-rem="${v.remaining}" data-paused="${v.paused ? 1 : 0}"><div class="fill"></div></div><span class="timer-label" data-end="${v.endsAt}" data-rem="${v.remaining}" data-paused="${v.paused ? 1 : 0}"></span></div>`;
+  if (t && t.kind !== 'countdown' && ['intro', 'play', 'buzzed', 'reveal'].includes(v.phase)) {
+    const attrs = `data-end="${t.endsAt}" data-base="${t.base}" data-rate="${t.rate}" data-rem="${t.remaining}" data-paused="${v.paused ? 1 : 0}"`;
+    timer = `<div class="row" style="flex-wrap:nowrap">
+      <div class="timer ${v.paused ? 'paused' : ''} ${t.rate > 1.05 ? 'fast' : ''}" style="flex:1" ${attrs}><div class="fill"></div></div>
+      ${t.rate > 1.05 && !v.paused ? `<span class="rate-chip" title="Speeding up as players lock in">⏩ ${t.rate.toFixed(1)}×</span>` : ''}
+      <span class="timer-label" ${attrs}></span></div>`;
   }
   patch(document.getElementById('s-timer'), timer);
   patch(document.getElementById('s-banner'), bannerHtml(v));
 
-  let main = '';
+  let main;
   if (v.phase === 'intro') {
     main = `
       <div class="intro">
         <div class="big-num">${v.cardNo}</div>
         <div class="intro-cat"><span class="cat-badge">${esc(c.catEmoji)} ${esc(c.catName)}</span></div>
-        <div class="muted">Four clues. One link. Get your buzzer ready…</div>
+        <div class="muted">Four questions. One link. Write your answers down — they're your clues.</div>
       </div>`;
   } else if (v.phase === 'reveal') {
     main = revealHtml(v);
   } else {
-    main = cluesHtml(v, playerOnTv);
+    main = questionsHtml(v, playerOnTv);
   }
   patch(document.getElementById('s-main'), main);
 }
 
-function cluesHtml(v, compact) {
+function questionsHtml(v, compact) {
   const c = v.card;
-  return `<div class="clues ${compact ? 'compact-clues' : ''}">${c.clues.map((cl, i) => {
-    const current = i === v.clueIdx && v.stage !== 'final';
-    const freshQ = current && v.stage === 'q';
-    const freshA = current && v.stage === 'a';
-    if (!cl.q) {
-      return `<div class="clue hidden"><div class="num">${i + 1}</div><div class="q">Clue ${i + 1}</div></div>`;
+  const playing = amPlaying();
+  const my = me();
+  const cards = c.questions.map((q, i) => {
+    if (!q) return `<div class="clue hidden"><div class="num">${i + 1}</div><div class="q">Question ${i + 1}</div></div>`;
+    const current = i === v.qIdx;
+    let mine = '';
+    if (playing) {
+      const ans = myAnswer(i);
+      if (current && !my?.lockedIn) mine = '';
+      else mine = `<div class="mine ${ans ? '' : 'empty'}">✍️ ${ans ? esc(ans) : 'No answer'}</div>`;
     }
     return `
-      <div class="clue ${current ? 'current' : ''} ${freshQ ? 'fresh-q' : ''}">
+      <div class="clue ${current ? 'current fresh-q' : ''}">
         <div class="num">${i + 1}</div>
-        <div class="q">${esc(cl.q)}</div>
-        <div class="a ${cl.a ? '' : 'pending'} ${freshA ? 'fresh' : ''}">${cl.a ? esc(cl.a) : '???'}</div>
+        <div class="q">${esc(q)}</div>
+        ${mine}
       </div>`;
-  }).join('')}</div>`;
+  }).join('');
+  return `<div class="clues ${compact ? 'compact-clues' : ''}">${cards}${v.qIdx >= CLUE_STAGE ? hintHtml(c) : ''}</div>`;
 }
 
 function bannerHtml(v) {
   if (v.paused) return '<div class="banner" style="background:var(--violet)">⏸️ Paused by the host</div>';
+  if (v.phase === 'play' && v.countdown && v.timer) {
+    const next = v.qIdx >= CLUE_STAGE ? 'Revealing the link' : v.qIdx === 3 ? 'Final clue' : `Question ${v.qIdx + 2}`;
+    return `<div class="countdown-banner">Everyone's locked in! ${next} in <span class="countdown" data-cd="${v.timer.endsAt}">3</span></div>`;
+  }
   if (v.phase === 'buzzed' && v.buzz) {
     const p = playerById(v.buzz.pid);
     const mine = v.buzz.pid === S.profile.id;
-    const how = v.settings.judging === 'auto' ? (mine ? 'Type your answer!' : 'is typing…') : (mine ? 'Say your answer out loud!' : 'say it out loud!');
-    return `<div class="banner"><span class="av">${esc(p?.avatar || '🔔')}</span><span><b>${mine ? 'You' : esc(p?.name || 'Someone')}</b> buzzed! ${how}</span></div>`;
+    const how = v.settings.judging === 'auto' ? (mine ? 'Type the link!' : 'is typing the link…') : (mine ? 'Say the link out loud!' : 'say it out loud!');
+    return `<div class="banner"><span class="av">${esc(p?.avatar || '🔗')}</span><span><b>${mine ? 'You' : esc(p?.name || 'Someone')}</b> shouted LINK IT! ${how}</span></div>`;
   }
   if (v.phase === 'verdict' && v.verdict) {
     const vd = v.verdict;
     const p = playerById(vd.pid);
     const who = vd.pid === S.profile.id ? 'You' : esc(p?.name || 'Someone');
     const guess = vd.text ? ` <span class="guess">${esc(vd.text)}</span>` : '';
-    if (vd.correct) return `<div class="banner right"><span class="av">✅</span><span><b>${who}</b>${guess} — correct!${vd.overturned ? ' (host\'s call)' : ''}</span></div>`;
-    const why = vd.timeout ? 'ran out of time' : `${guess} — not quite!`;
-    return `<div class="banner wrong"><span class="av">❌</span><span><b>${who}</b> ${why}${vd.overturned ? ' (host\'s call)' : ''}</span></div>`;
+    if (vd.correct) return `<div class="banner right"><span class="av">✅</span><span><b>${who}</b>${guess} — that's the link!${vd.overturned ? ' (host\'s call)' : ''}</span></div>`;
+    const why = vd.timeout ? 'ran out of time' : `${guess} — wrong link!`;
+    return `<div class="banner wrong"><span class="av">❌</span><span><b>${who}</b> ${why} Out until the next card.${vd.overturned ? ' (host\'s call)' : ''}</span></div>`;
   }
   return '';
 }
@@ -747,22 +799,40 @@ function revealHtml(v) {
   const w = r.winner ? playerById(r.winner) : null;
   const chars = [...(c.link || '')].map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('');
   const spelled = w && v.settings.mode === 'linkme' && w.letters >= LETTERS.length;
+  const sheet = (r.sheet || []).filter((row) => playerById(row.pid));
   return `
     <div class="reveal">
       <div class="link-card">
         <div class="kicker">🔗 The link was</div>
         <div class="the-link">${chars}</div>
       </div>
-      <div class="answers-row">${c.clues.map((cl, i) => `<span class="a" style="--i:${i}">${esc(cl.a)}</span>`).join('<span class="plus">+</span>')}</div>
       ${w
         ? `<div class="winner"><span class="av">${esc(w.avatar)}</span><span>${w.id === S.profile.id ? 'You got it!' : `${esc(w.name)} got it!`}</span><span class="pts">+${r.points} pt${r.points === 1 ? '' : 's'}${r.letter ? ` · letter ${r.letter}` : ''}</span></div>`
-        : '<div class="winner">😱 Nobody got it!</div>'}
+        : '<div class="winner">😱 Nobody found the link!</div>'}
       ${spelled ? `<div class="winner" style="color:var(--sun);font-size:1.5rem">🎉 ${esc(w.name)} spelled LINKME!</div>` : ''}
+      <div class="sheet-wrap">
+        <table class="sheet">
+          <thead>
+            <tr><th></th>${c.questions.map((q, i) => `<th title="${esc(q)}"><span class="qn">Q${i + 1}</span>${esc(c.answers[i])}</th>`).join('')}<th>✓</th></tr>
+          </thead>
+          <tbody>
+            ${sheet.map((row) => {
+              const p = playerById(row.pid);
+              const n = row.correct.filter(Boolean).length;
+              return `<tr class="${row.pid === S.profile.id ? 'me' : ''}">
+                <th><span class="av" style="--pc:${p.color}">${esc(p.avatar)}</span>${esc(p.name)}</th>
+                ${row.answers.map((a, i) => `<td class="${a ? (row.correct[i] ? 'ok' : 'no') : 'blank'}">${a ? esc(a) : '—'}</td>`).join('')}
+                <td class="tot">${n}/4</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
     </div>`;
 }
 
 function overHtml(v) {
-  const sorted = [...v.players].sort((a, b) => b.score - a.score || b.letters - a.letters);
+  const sorted = [...v.players].sort((a, b) => b.letters - a.letters || b.score - a.score);
   const [p1, p2, p3] = sorted;
   const step = (p, cls, n) => p ? `
     <div class="step ${cls}">
@@ -796,6 +866,27 @@ function reactRow() {
   return `<div class="react-row">${REACTIONS.map((e) => `<button type="button" data-act="react" data-v="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>`;
 }
 
+function shoutBtn(disabled) {
+  return `<button class="buzzer shout ${disabled ? '' : 'ready'}" ${disabled ? 'disabled' : 'data-buzz'} aria-label="I know the link">🔗 LINK IT!<small>${disabled ? 'Paused' : 'I know the link'}</small></button>`;
+}
+
+function lockArea(v, my) {
+  if (v.qIdx >= CLUE_STAGE) {
+    return my.lockedIn
+      ? `<div class="lock-status">🏳️ You're stumped — waiting for the others <button class="btn btn-sm" data-act="unlock">Undo</button></div>`
+      : `<button class="btn btn-ghost" data-act="stumped">🏳️ I'm stumped — move on</button>`;
+  }
+  if (my.lockedIn) {
+    const a = myAnswer(v.qIdx);
+    return `<div class="lock-status">🔒 Locked in: <b>${a ? esc(a) : '🤷 no answer'}</b> <button class="btn btn-sm" data-act="unlock">✏️ Change</button></div>`;
+  }
+  return `
+    <form class="lock-form" data-form="lock" autocomplete="off">
+      <input id="q-input" class="input" name="text" maxlength="60" placeholder="Answer ${v.qIdx + 1}…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Your answer to question ${v.qIdx + 1}" />
+      <button class="btn btn-sun" type="submit">🔒 Lock in</button>
+    </form>`;
+}
+
 function actionHtml(v) {
   if (!amPlaying()) return '';
   const my = me();
@@ -805,26 +896,25 @@ function actionHtml(v) {
     case 'over':
       return inner(reactRow());
     case 'intro':
-      return inner(`<button class="buzzer" disabled>GET READY</button>`);
-    case 'clues':
-      if (my.locked) return inner(`<div class="action-note">🔒 Locked out for this card — wait for the next one!</div>${reactRow()}`);
-      if (v.paused) return inner(`<button class="buzzer" disabled>PAUSED</button>`);
-      return inner(`<button class="buzzer ready" data-buzz aria-label="Buzz in">BUZZ!</button>`);
+      return inner(`<button class="buzzer shout" disabled>GET READY<small>Card ${v.cardNo}</small></button>`);
+    case 'play':
+      if (my.out) return inner(`<div class="action-note">❌ Wrong link — you're out until the next card.</div>${reactRow()}`);
+      return inner(`${lockArea(v, my)}${shoutBtn(v.paused)}`);
     case 'buzzed':
       if (v.buzz?.pid === my.id) {
         if (v.settings.judging === 'auto') {
           return inner(`
             <form class="answer-form" data-form="answer" autocomplete="off">
-              <div class="prompt">What's the link? <span class="timer-label" data-end="${v.endsAt}" data-rem="${v.remaining}" data-paused="0"></span></div>
+              <div class="prompt">What's the link? <span class="timer-label" data-end="${v.timer?.endsAt}" data-rem="${v.timer?.remaining}" data-rate="1" data-paused="0"></span></div>
               <div class="row">
                 <input id="answer-input" class="input" name="text" maxlength="80" placeholder="Type the link…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" />
                 <button class="btn btn-pink" type="submit">Go!</button>
               </div>
             </form>`);
         }
-        return inner(`<div class="action-note" style="font-size:1.3rem;color:var(--sun)">🎤 Shout your answer — the host will judge!</div>`);
+        return inner(`<div class="action-note" style="font-size:1.3rem;color:var(--sun)">🎤 Say the link out loud — the host will judge!</div>`);
       }
-      return inner(`<div class="action-note">🔔 ${esc(playerById(v.buzz?.pid)?.name || 'Someone')} is answering…</div>${reactRow()}`);
+      return inner(`<div class="action-note">🔗 ${esc(playerById(v.buzz?.pid)?.name || 'Someone')} is guessing the link…</div>${reactRow()}`);
     case 'verdict':
       return inner(reactRow());
     case 'reveal': {
@@ -849,15 +939,17 @@ function hostbarHtml(v) {
   const s = S.game.s;
   const b = (actName, label, cls = 'btn-ink') => `<button class="btn btn-sm ${cls}" data-act="${actName}">${label}</button>`;
   const peek = (s.settings.judging === 'host' || !s.settings.hostPlays) && s.card && v.phase !== 'reveal'
-    ? `<span class="peek" data-act="peek" title="Press and hold to peek">👁 <span class="ans">${esc(s.card.link)}</span></span>` : '';
+    ? `<span class="peek" data-act="peek" title="Tap to peek">👁 <span class="ans">${esc(s.card.link)}</span></span>` : '';
   const label = '<span class="hb-label">Host</span>';
+  const next = v.qIdx >= CLUE_STAGE ? '⏭ Reveal link' : v.qIdx === 3 ? '⏭ Final clue' : '⏭ Next question';
   switch (v.phase) {
     case 'intro':
-    case 'clues':
-      return `${label}${b('pause', v.paused ? '▶ Resume' : '⏸ Pause')}${b('skip', '⏭ Next')}${b('skipcard', '🙈 Reveal')}${b('end', '🏁 End')}${peek}`;
+      return `${label}${b('pause', v.paused ? '▶ Resume' : '⏸ Pause')}${b('skip', '⏭ Start')}${b('end', '🏁 End')}`;
+    case 'play':
+      return `${label}${b('pause', v.paused ? '▶ Resume' : '⏸ Pause')}${b('skip', next)}${b('skipcard', '🙈 Reveal')}${b('end', '🏁 End')}${peek}`;
     case 'buzzed':
       if (s.settings.judging === 'host') return `${label}${b('judge-yes', '✅ Correct', 'btn-lime')}${b('judge-no', '❌ Wrong', 'btn-pink')}${peek}`;
-      return `${label}<span class="muted small">Waiting for their answer…</span>${b('skipcard', '🙈 Reveal')}${peek}`;
+      return `${label}<span class="muted small">Waiting for their guess…</span>${b('skipcard', '🙈 Reveal')}${peek}`;
     case 'verdict':
       return `${label}${b('overturn', v.verdict?.correct ? '↩ Actually, that\'s wrong' : '↩ Actually, accept it', v.verdict?.correct ? 'btn-pink' : 'btn-lime')}${b('skip', '⏭ Continue')}${peek}`;
     case 'reveal':
@@ -874,19 +966,31 @@ function tickLoop() {
   const now = hostNow();
   for (const el of document.querySelectorAll('[data-end]')) {
     const paused = el.dataset.paused === '1';
-    const rem = paused ? Number(el.dataset.rem) : Math.max(0, Number(el.dataset.end) - now);
+    const rate = Number(el.dataset.rate) || 1;
+    // Clock units drain at `rate`; real seconds left = units / rate.
+    const units = paused ? Number(el.dataset.rem) : Math.max(0, Number(el.dataset.end) - now) * rate;
     if (el.classList.contains('timer')) {
-      const dur = Number(el.dataset.dur) || 1;
+      const base = Number(el.dataset.base) || 1;
       const fill = el.firstElementChild;
-      if (fill) fill.style.transform = `scaleX(${Math.max(0, Math.min(1, rem / dur))})`;
+      if (fill) fill.style.transform = `scaleX(${Math.max(0, Math.min(1, units / base))})`;
     } else {
-      el.textContent = `${Math.ceil(rem / 1000)}s`;
+      el.textContent = `${Math.ceil(units / rate / 1000)}s`;
     }
   }
-  // Countdown ticks during the final buzz window and while answering.
+  for (const el of document.querySelectorAll('[data-cd]')) {
+    const n = Math.max(1, Math.ceil((Number(el.dataset.cd) - now) / 1000));
+    if (el.textContent !== String(n)) {
+      el.textContent = String(n);
+      el.classList.remove('bump');
+      void el.offsetWidth;
+      el.classList.add('bump');
+      sfx.tick();
+    }
+  }
+  // Countdown ticks during the last seconds of a question and while answering.
   const v = S.view;
-  if (v && !v.paused && ((v.phase === 'clues' && v.stage === 'final') || v.phase === 'buzzed') && v.endsAt) {
-    const sec = Math.ceil((v.endsAt - now) / 1000);
+  if (v && !v.paused && v.timer && !v.countdown && (v.phase === 'play' || v.phase === 'buzzed')) {
+    const sec = Math.ceil((v.timer.endsAt - now) / 1000);
     if (sec <= 5 && sec > 0 && sec !== S.lastTick) { S.lastTick = sec; sfx.tick(); }
   }
   rafId = requestAnimationFrame(tickLoop);
@@ -953,6 +1057,8 @@ function onClick(e) {
       break;
     }
     case 'vote': vote(Number(el.dataset.v)); break;
+    case 'unlock': act({ t: 'unlock', q: S.view.qIdx }); break;
+    case 'stumped': act({ t: 'lock', q: S.view.qIdx, text: '' }); break;
     // host-only below
     case 'kick': if (isHost()) { S.hostNet.kick(el.dataset.pid, { t: 'error', code: 'kicked' }); g.kick(el.dataset.pid); } break;
     case 'cat': {
@@ -1001,6 +1107,13 @@ function onChange(e) {
 
 function onInput(e) {
   const t = e.target;
+  if (t.id === 'q-input' && S.view) {
+    const q = S.view.qIdx;
+    S.drafts[draftKey(q)] = t.value;
+    clearTimeout(S.draftT);
+    S.draftT = setTimeout(() => act({ t: 'draft', q, text: t.value }), 700);
+    return;
+  }
   if (t.dataset.field === 'name') {
     S.profile.name = t.value.replace(/\s+/g, ' ').slice(0, 16);
     saveProfile(S.profile);
@@ -1016,6 +1129,14 @@ function onSubmit(e) {
     if (!code) { toast('Room codes look like LINK-123', 'err'); return; }
     joinRoom(code);
   }
+  if (form.dataset.form === 'lock') {
+    const q = S.view.qIdx;
+    const text = form.elements.text.value.replace(/s+/g, ' ').trim();
+    S.drafts[draftKey(q)] = text;
+    clearTimeout(S.draftT);
+    act({ t: 'lock', q, text });
+    form.querySelector('button').disabled = true;
+  }
   if (form.dataset.form === 'answer') {
     const text = form.elements.text.value.trim();
     if (!text) return;
@@ -1026,7 +1147,7 @@ function onSubmit(e) {
 
 function buzz() {
   const v = S.view;
-  if (!v || v.phase !== 'clues' || v.paused || me()?.locked) return;
+  if (!v || v.phase !== 'play' || v.paused || me()?.out) return;
   act({ t: 'buzz' });
   navigator.vibrate?.(40);
 }
@@ -1063,6 +1184,7 @@ function boot() {
     if (isHost() && S.game && S.game.s.order.length > 1) { e.preventDefault(); e.returnValue = ''; }
   });
   rafId = requestAnimationFrame(tickLoop);
+  if (location.hostname === 'localhost') window.__linkme = S; // debugging aid for local dev only
 
   const params = new URLSearchParams(location.search);
   const code = normalizeCode(params.get('room'));
