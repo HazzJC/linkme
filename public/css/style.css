@@ -692,3 +692,9 @@ body.tv .countdown-banner { font-size: clamp(1.2rem, 2.2vw, 2.6rem); }
 .sheet td.tot { font-family: var(--mono); font-weight: 700; text-align: center; }
 .sheet tr.me th, .sheet tr.me td.tot { background: #fff3b0; }
 body.tv .sheet { font-size: clamp(.95rem, 1.3vw, 1.5rem); }
+
+/* Final clue text & reveal */
+.hint-text { font-size: clamp(1.25rem, 3.4vw, 1.7rem); font-weight: 800; color: var(--paper); font-style: italic; letter-spacing: -.01em; }
+.hint-meta { font-size: .8rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+body.tv .hint-text { font-size: clamp(1.6rem, 3vw, 3.4rem); }
+.reveal-clue { position: relative; margin-top: .5rem; font-weight: 700; font-size: .95rem; opacity: .8; font-style: italic; }

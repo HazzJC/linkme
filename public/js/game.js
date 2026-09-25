@@ -548,6 +548,7 @@ export class Game {
         questions: c.clues.map((cl, i) => (all || i <= s.qIdx ? cl.q : null)),
         answers: all ? c.clues.map((cl) => cl.a) : null,
         hint: all || s.qIdx >= CLUE_STAGE ? c.hint : null,
+        linkWords: all || s.qIdx >= CLUE_STAGE ? String(c.link).trim().split(/\s+/).length : null,
         hintAuto: !!c.hintAuto,
         link: all ? c.link : null,
       };

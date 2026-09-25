@@ -79,7 +79,7 @@ export const RAW_C = {
       'Which Homer epic follows Odysseus\'s long voyage home?', 'Odyssey',
       'What is a gathering of witches called?', 'Coven'],
     ['Jungle monsters', 'jungle camps|camps|league jungle|lol jungle|jungle|neutral monsters|jungle creeps',
-      'Which birds of prey share a name with Toronto\'s NBA team?', 'Raptors',
+      'Which pack-hunting dinosaurs stalk the kitchen in "Jurassic Park"?', 'Raptors',
       'What is Wolverhampton Wanderers\' nickname?', 'Wolves',
       'What word means a soldier who stands guard?', 'Sentinel',
       'What sideways-walking crustacean scuttles along beaches?', 'Crab'],

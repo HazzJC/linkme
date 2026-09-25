@@ -1,8 +1,11 @@
 import { RAW_A } from './cards-a.js';
 import { RAW_B } from './cards-b.js';
 import { RAW_C } from './cards-c.js';
+import { RAW_D } from './cards-d.js';
+import { CLUES } from './clues.js';
 
 export const CATEGORIES = [
+  { id: 'classic', name: 'Linkee Classics', emoji: '🔗', color: '#ffd166' },
   { id: 'pop', name: 'Pop Culture', emoji: '🌟', color: '#ff4f8b' },
   { id: 'memes', name: 'Memes & Internet', emoji: '🐸', color: '#b5f23d' },
   { id: 'gaming', name: 'Video Games', emoji: '🎮', color: '#a58bff' },
@@ -45,7 +48,7 @@ export function autoHint(link) {
 
 function build() {
   const raw = {};
-  for (const src of [RAW_A, RAW_B, RAW_C]) {
+  for (const src of [RAW_A, RAW_B, RAW_C, RAW_D]) {
     for (const [cat, rows] of Object.entries(src)) raw[cat] = [...(raw[cat] || []), ...rows];
   }
   const cards = [];
@@ -53,6 +56,7 @@ function build() {
   for (const cat of CATEGORIES) {
     for (const row of raw[cat.id] || []) {
       const [link, alts, ...qa] = row;
+      const clue = qa[8];
       let id = `${cat.id}-${slug(link)}`;
       while (seen.has(id)) id += '-2';
       seen.add(id);
@@ -62,6 +66,7 @@ function build() {
         id,
         cat: cat.id,
         link,
+        hint: clue || CLUES[id] || '',
         alts: alts ? alts.split('|').map((s) => s.trim()).filter(Boolean) : [],
         clues,
       });

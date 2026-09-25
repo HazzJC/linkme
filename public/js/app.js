@@ -203,7 +203,7 @@ function hostSettings() {
   const s = { ...base, ...saved };
   s.cats = (s.cats || []).filter((id) => CATEGORIES.some((c) => c.id === id));
   // Switch on categories added since these settings were saved.
-  const known = new Set(saved.knownCats || CATEGORIES.map((c) => c.id).filter((id) => id !== 'lol'));
+  const known = new Set(saved.knownCats || CATEGORIES.map((c) => c.id).filter((id) => id !== 'lol' && id !== 'classic'));
   for (const c of CATEGORIES) if (!known.has(c.id) && !s.cats.includes(c.id)) s.cats.push(c.id);
   s.knownCats = CATEGORIES.map((c) => c.id);
   if (!s.cats.length) s.cats = base.cats;
@@ -462,7 +462,9 @@ function feedback(prev, cur) {
     for (const p of cur.players) if (!known.has(p.id) && p.id !== mine) floatEmoji('👋', `${p.name} joined`);
   }
   if (cur.phase !== prev.phase || cur.cardNo !== prev.cardNo) {
-    if (cur.phase === 'intro') sfx.whoosh();
+    if (cur.phase === 'intro') {
+      if (cur.cardNo === 1) sfx.start(); else sfx.drumroll();
+    }
     if (cur.phase === 'buzzed') {
       sfx.buzz();
       if (cur.buzz?.pid === mine) navigator.vibrate?.(120);
@@ -473,17 +475,30 @@ function feedback(prev, cur) {
     if (cur.phase === 'reveal') {
       if (cur.result?.winner) {
         if (prev.phase !== 'verdict') sfx.right();
-        if (cur.result.winner === mine) { confetti(90); navigator.vibrate?.([60, 40, 60]); }
+        if (cur.result.winner === mine) {
+          confetti(90);
+          navigator.vibrate?.([60, 40, 60]);
+          if (cur.result.letter) setTimeout(() => sfx.letter(), 700);
+        }
       } else sfx.reveal();
+      setTimeout(() => sfx.sheet(), 1100);
     }
     if (cur.phase === 'over') { sfx.win(); confetti(220); setTimeout(() => confetti(160), 900); }
   } else if (cur.phase === 'verdict' && prev.verdict && cur.verdict?.overturned && cur.verdict.correct !== prev.verdict.correct) {
     if (cur.verdict.correct) sfx.right(); else sfx.wrong();
   }
   if (cur.phase === 'play' && (cur.qIdx !== prev.qIdx || prev.phase === 'intro')) {
-    if (cur.qIdx >= CLUE_STAGE) sfx.reveal(); else sfx.clue();
-  } else if (cur.phase === 'play' && cur.lockCount > prev.lockCount) {
-    sfx.pop();
+    // The previous question ran out of time (rather than everyone locking in).
+    const timedOut = prev.phase === 'play' && !prev.countdown && cur.qIdx > prev.qIdx;
+    if (timedOut) sfx.timeUp();
+    setTimeout(() => (cur.qIdx >= CLUE_STAGE ? sfx.clueReveal() : sfx.clue()), timedOut ? 350 : 0);
+  } else if (cur.phase === 'play') {
+    const meNow = cur.players.find((p) => p.id === mine);
+    const meBefore = prev.players.find((p) => p.id === mine);
+    if (meNow?.lockedIn && !meBefore?.lockedIn) sfx.lock();
+    else if (meBefore?.lockedIn && !meNow?.lockedIn && !meNow?.out) sfx.unlock();
+    else if (cur.lockCount > prev.lockCount) sfx.otherLock();
+    if (cur.timer?.kind === 'clock' && prev.timer?.kind === 'clock' && cur.timer.rate > prev.timer.rate + 0.2) sfx.speedup();
   }
 }
 
@@ -706,8 +721,10 @@ function hintHtml(card) {
   if (!card.hint) return '';
   const body = card.hintAuto
     ? `<div class="hint-tiles" aria-label="${esc(card.hint)}">${card.hint.split(' ').map((word) => `<span class="hw">${[...word].map((ch) => (ch === '_' ? '<i class="blank"></i>' : /[\p{L}\p{N}]/u.test(ch) ? `<i>${esc(ch)}</i>` : `<b>${esc(ch)}</b>`)).join('')}</span>`).join('')}</div>`
-    : `<div class="hint-text">${esc(card.hint)}</div>`;
-  return `<div class="hint-card"><div class="kicker">🔎 Final clue</div>${body}</div>`;
+    : `<div class="hint-text">“${esc(card.hint)}”</div>`;
+  const words = !card.hintAuto && card.linkWords
+    ? `<div class="hint-meta">The link is ${card.linkWords} word${card.linkWords === 1 ? '' : 's'}</div>` : '';
+  return `<div class="hint-card"><div class="kicker">🔎 Final clue</div>${body}${words}</div>`;
 }
 
 function renderCard(v) {
@@ -816,6 +833,7 @@ function revealHtml(v) {
       <div class="link-card">
         <div class="kicker">🔗 The link was</div>
         <div class="the-link">${chars}</div>
+        ${c.hint && !c.hintAuto ? `<div class="reveal-clue">🔎 Clue: “${esc(c.hint)}”</div>` : ''}
       </div>
       ${w
         ? `<div class="winner"><span class="av">${esc(w.avatar)}</span><span>${w.id === S.profile.id ? 'You got it!' : `${esc(w.name)} got it!`}</span><span class="pts">+${r.points} pt${r.points === 1 ? '' : 's'}${r.letter ? ` · letter ${r.letter}` : ''}</span></div>`
@@ -995,7 +1013,7 @@ function tickLoop() {
       el.classList.remove('bump');
       void el.offsetWidth;
       el.classList.add('bump');
-      sfx.tick();
+      sfx.countdown(n);
     }
   }
   // Countdown ticks during the last seconds of a question and while answering.
@@ -1041,6 +1059,8 @@ function onClick(e) {
   if (!el) return;
   const a = el.dataset.act;
   const g = S.game;
+  if (a === 'vote') sfx.vote();
+  else if (!['react', 'avatar', 'mute', 'peek', 'unlock', 'stumped'].includes(a)) sfx.click();
   switch (a) {
     case 'home': setUrl(null); renderHome(); break;
     case 'host': startHosting(); break;
