@@ -118,6 +118,7 @@ export const sfx = {
   wrong() { tone({ f: 220, f2: 110, type: 'sawtooth', d: 0.5, v: 0.4 }); tone({ f: 233, f2: 116, type: 'square', t: 0.02, d: 0.5, v: 0.15 }); },
   reveal() { [392, 523, 659].forEach((f, i) => tone({ f, type: 'sine', t: i * 0.1, d: 0.5, v: 0.35 })); },
   letter() { [1319, 1568, 1976, 2637].forEach((f, i) => tone({ f, type: 'sine', t: i * 0.06, d: 0.35, v: 0.2 })); noise({ t: 0.05, d: 0.5, v: 0.05, f: 7000 }); },
+  deal() { noise({ d: 0.12, v: 0.14, type: 'bandpass', f: 1800, sweep: 5000, q: 1.2 }); tone({ f: 260, f2: 180, type: 'sine', t: 0.08, d: 0.08, v: 0.25 }); },
   tear() {
     // Envelope ripping open: a burst of crackly band-passed noise.
     for (let i = 0; i < 5; i++) noise({ t: i * 0.03, d: 0.06, v: 0.16, type: 'bandpass', f: 2200 + i * 500, q: 1.5 });

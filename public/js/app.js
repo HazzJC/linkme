@@ -553,7 +553,7 @@ function feedback(prev, cur) {
       setTimeout(() => sfx.tear(), lag + 1300);
       setTimeout(() => sfx.clueReveal(), lag + 1900);
     } else {
-      setTimeout(() => (cur.qIdx >= CLUE_STAGE ? sfx.clueReveal() : sfx.clue()), lag);
+      setTimeout(() => (cur.qIdx >= CLUE_STAGE ? sfx.clueReveal() : (sfx.deal(), sfx.clue())), lag);
     }
   } else if (cur.phase === 'play') {
     const meNow = cur.players.find((p) => p.id === mine);
@@ -604,6 +604,9 @@ function renderRoom() {
   if (group !== S.group) {
     S.group = group;
     stage._html = null;
+    stage.classList.remove('enter');
+    void stage.offsetWidth; // restart the enter animation
+    stage.classList.add('enter');
     if (group === 'lobby') stage.innerHTML = '<div class="lobby"><div id="l-hero"></div><div id="l-players"></div><div id="l-settings"></div></div>';
     if (group === 'card') stage.innerHTML = '<div id="s-head"></div><div id="s-timer"></div><div id="s-banner"></div><div id="s-main"></div>';
     if (group === 'over') stage.innerHTML = '<div id="s-over"></div>';
@@ -646,8 +649,9 @@ function boardHtml(v) {
   const sorted = [...v.players].sort((a, b) => b.letters - a.letters || b.score - a.score);
   const top = sorted[0]?.score > 0 ? sorted[0].score : -1;
   const popFor = v.phase === 'reveal' ? v.result?.winner : null;
+  const leaderId = sorted[0] && (sorted[0].letters > 0 || sorted[0].score > 0) ? sorted[0].id : null;
   return sorted.map((p) => `
-    <div class="pl ${p.id === S.profile.id ? 'me' : ''} ${p.connected ? '' : 'off'} ${p.out ? 'out' : ''} ${p.lockedIn && v.phase === 'play' ? 'lockedin' : ''} ${v.buzz?.pid === p.id || (v.phase === 'verdict' && v.verdict?.pid === p.id) ? 'buzzing' : ''}" style="--pc:${p.color}">
+    <div class="pl ${p.id === S.profile.id ? 'me' : ''} ${p.connected ? '' : 'off'} ${p.out ? 'out' : ''} ${p.lockedIn && v.phase === 'play' ? 'lockedin' : ''} ${v.buzz?.pid === p.id || (v.phase === 'verdict' && v.verdict?.pid === p.id) ? 'buzzing' : ''} ${p.id === leaderId ? 'leader' : ''} ${popFor === p.id ? 'gain' : ''}" style="--pc:${p.color}">
       ${charHtml(p, moodFor(p, v))}
       ${p.typing && !p.lockedIn ? '<span class="typing" title="Typing…">✍️</span>' : ''}
       <span class="meta">
@@ -973,13 +977,13 @@ function revealHtml(v) {
       <div class="sheet-wrap">
         <table class="sheet">
           <thead>
-            <tr><th></th>${c.questions.map((q, i) => `<th title="${esc(q)}"><span class="qn">Q${i + 1}</span>${esc(c.answers[i])}</th>`).join('')}<th>✓</th></tr>
+            <tr><th></th>${c.questions.map((q, i) => `<th title="${esc(q)}" style="--i:${i}"><span class="qn">Q${i + 1}</span>${esc(c.answers[i])}</th>`).join('')}<th>✓</th></tr>
           </thead>
           <tbody>
-            ${sheet.map((row) => {
+            ${sheet.map((row, ri) => {
               const p = playerById(row.pid);
               const n = row.correct.filter(Boolean).length;
-              return `<tr class="${row.pid === S.profile.id ? 'me' : ''}">
+              return `<tr class="${row.pid === S.profile.id ? 'me' : ''}" style="--r:${ri}">
                 <th>${charHtml(p, n >= 3 ? 'happy' : n === 0 ? 'out' : 'idle', 'sm')}${esc(p.name)}</th>
                 ${row.answers.map((a, i) => `<td class="${a ? (row.correct[i] ? 'ok' : 'no') : 'blank'}">${a ? esc(a) : '—'}</td>`).join('')}
                 <td class="tot">${n}/4</td>

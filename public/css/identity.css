@@ -220,3 +220,40 @@ body.tv .cs-host .linky-body { width: clamp(90px, 8vw, 150px); }
   .env-card { position: relative; inset: auto; min-height: 160px; }
   .cs-words i, .cs-words span { animation: none !important; opacity: 1; }
 }
+
+/* ==========================================================================
+   Motion pass: stage transitions, dealt questions, scoreboard, reveal
+   ========================================================================== */
+.stage.enter > * { animation: stage-in .45s var(--ease-out) both; }
+@keyframes stage-in { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: none; } }
+
+/* New questions are dealt in like playing cards. */
+.clue.fresh-q { animation: card-deal .6s var(--ease-bounce) both; }
+@keyframes card-deal {
+  0% { transform: translate(60vw, -30px) rotate(24deg) scale(.8); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+.clue.hidden { transition: opacity .3s; }
+
+/* Scoreboard: the leader wears a crown; winning a letter wobbles your row. */
+.pl.leader .cav::after { content: '👑'; position: absolute; top: -13px; left: 50%; transform: translateX(-50%) rotate(-12deg); font-size: .95rem; filter: drop-shadow(1px 1px 0 var(--ink)); animation: chr-float 1.4s ease-in-out infinite; }
+.pl.gain { animation: pl-gain .8s var(--ease-bounce) both; }
+@keyframes pl-gain { 0% { transform: scale(1); } 30% { transform: scale(1.08) rotate(-2deg); background: rgba(255, 201, 60, .3); } 60% { transform: scale(.98) rotate(1.5deg); } 100% { transform: none; } }
+
+/* Reveal: real answers flip over one by one, then rows cascade in. */
+.sheet thead th[style] { animation: flip-in .55s var(--ease-bounce) both; animation-delay: calc(.6s + var(--i) * .18s); transform-origin: top; }
+.sheet tbody tr { animation: row-in .45s var(--ease-bounce) both; animation-delay: calc(1.4s + var(--r) * .12s); }
+@keyframes row-in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+.sheet-wrap { animation-delay: .4s; }
+.winner .cav { isolation: isolate; }
+.winner .cav::before { inset: -18% -18% 0; height: auto; bottom: 0; opacity: .9; background: radial-gradient(circle, rgba(255, 209, 102, .65), rgba(255, 209, 102, 0) 70%); animation: pulse 1.4s ease-in-out infinite; }
+
+/* Over: podium characters land with a bounce. */
+.podium .step .cav { animation: podium-land .7s var(--ease-bounce) both; animation-delay: .9s; }
+.podium .p1 .cav { animation-delay: 1.3s; }
+@keyframes podium-land { from { transform: translateY(-120px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .clue.fresh-q, .stage.enter > *, .sheet tbody tr, .sheet thead th[style], .podium .step .cav { animation: none !important; }
+}
