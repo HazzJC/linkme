@@ -2,6 +2,7 @@
 import { loadPacks, savePacks, newPack, cleanCard, cardErrors, parsePack, exportPack, TEMPLATE, download } from './packs.js';
 import { slug } from './cards.js';
 import { esc, toast, modal, confirmModal } from './ui.js';
+import { icon, PACK_ICONS } from './icons.js';
 
 export function renderPacks(root, { onBack }) {
   const st = { packs: loadPacks(), sel: null, edit: null, errors: [] };
@@ -10,12 +11,12 @@ export function renderPacks(root, { onBack }) {
   root.innerHTML = `
     <section class="screen" id="packs-screen">
       <div class="screen-head">
-        <button class="btn btn-ghost btn-sm" data-pk="back">← Back</button>
-        <h1>🛠️ Pack creator</h1>
+        <button class="btn btn-ghost btn-sm" data-pk="back">${icon('arrow-left')} Back</button>
+        <h1>${icon('tools')} Pack creator</h1>
         <span class="spacer"></span>
-        <button class="btn btn-sm btn-sun" data-pk="new">＋ New pack</button>
-        <button class="btn btn-sm btn-teal" data-pk="import">📥 Import JSON</button>
-        <button class="btn btn-sm btn-ghost" data-pk="template">📄 Template</button>
+        <button class="btn btn-sm btn-sun" data-pk="new">${icon('plus')} New pack</button>
+        <button class="btn btn-sm btn-teal" data-pk="import">${icon('upload')} Import JSON</button>
+        <button class="btn btn-sm btn-ghost" data-pk="template">${icon('file')} Template</button>
       </div>
       <div class="packs-layout">
         <div class="panel-dark"><h2>Your packs</h2><div class="pack-list" id="pk-list"></div></div>
@@ -30,7 +31,7 @@ export function renderPacks(root, { onBack }) {
     screen.querySelector('#pk-list').innerHTML = st.packs.length
       ? st.packs.map((p) => `
           <button class="pack-item ${p.id === st.sel ? 'on' : ''}" data-pk="select" data-id="${p.id}">
-            <span class="em">${esc(p.emoji || '✨')}</span>
+            <span class="em">${icon(PACK_ICONS.includes(p.icon) ? p.icon : 'sparkle')}</span>
             <span><span class="pn">${esc(p.name)}</span><br/><span class="pc">${p.cards.length} card${p.cards.length === 1 ? '' : 's'}</span></span>
           </button>`).join('')
       : '<p class="muted small" style="margin:0">No packs yet. Create one, or import a JSON deck a friend sent you.</p>';
@@ -67,7 +68,7 @@ export function renderPacks(root, { onBack }) {
         ${clueRows(card)}
         ${st.errors.length ? `<ul class="err-list">${st.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
         <div class="row">
-          <button class="btn btn-pink" type="submit">💾 Save card</button>
+          <button class="btn btn-pink" type="submit">${icon('save')} Save card</button>
           <button class="btn" type="button" data-pk="cancel">Cancel</button>
         </div>
       </form>`;
@@ -79,27 +80,30 @@ export function renderPacks(root, { onBack }) {
     if (!p) {
       el.innerHTML = `
         <div class="panel center stack">
-          <h2>Make your own cards ✨</h2>
+          <h2>${icon('sparkle')} Make your own cards</h2>
           <p style="margin:0">Inside jokes, your friend group's lore, niche topics — anything goes.
           Each card is 4 questions whose answers share one hidden link.</p>
           <div class="row" style="justify-content:center">
-            <button class="btn btn-pink" data-pk="new">＋ Create a pack</button>
-            <button class="btn btn-teal" data-pk="import">📥 Import JSON</button>
+            <button class="btn btn-pink" data-pk="new">${icon('plus')} Create a pack</button>
+            <button class="btn btn-teal" data-pk="import">${icon('upload')} Import JSON</button>
           </div>
         </div>`;
       return;
     }
     el.innerHTML = `
       <div class="panel stack">
-        <div class="row" style="flex-wrap:nowrap">
-          <input class="input" style="width:70px;text-align:center;font-size:1.5rem;flex:none" data-pf="emoji" maxlength="4" value="${esc(p.emoji || '✨')}" aria-label="Pack emoji" />
-          <input class="input" data-pf="name" maxlength="40" value="${esc(p.name)}" aria-label="Pack name" />
+        <input class="input" data-pf="name" maxlength="40" value="${esc(p.name)}" aria-label="Pack name" />
+        <div>
+          <span class="label">Pack icon</span>
+          <div class="pack-ic-pick" role="radiogroup" aria-label="Pack icon">
+            ${PACK_ICONS.map((ic) => `<button type="button" role="radio" aria-checked="${p.icon === ic}" aria-label="${ic}" class="${(p.icon || 'sparkle') === ic ? 'on' : ''}" data-pk="icon" data-v="${ic}">${icon(ic)}</button>`).join('')}
+          </div>
         </div>
         <div class="row">
-          <button class="btn btn-sm btn-sun" data-pk="add">＋ Add card</button>
-          <button class="btn btn-sm btn-teal" data-pk="export" ${p.cards.length ? '' : 'disabled'}>📤 Export JSON</button>
+          <button class="btn btn-sm btn-sun" data-pk="add">${icon('plus')} Add card</button>
+          <button class="btn btn-sm btn-teal" data-pk="export" ${p.cards.length ? '' : 'disabled'}>${icon('download')} Export JSON</button>
           <span class="spacer"></span>
-          <button class="btn btn-sm" data-pk="delete-pack">🗑️ Delete pack</button>
+          <button class="btn btn-sm" data-pk="delete-pack">${icon('trash')} Delete pack</button>
         </div>
         ${st.edit === -1 ? cardForm(null, -1) : ''}
         <div class="stack" style="gap:.5rem">
@@ -107,11 +111,11 @@ export function renderPacks(root, { onBack }) {
           ${p.cards.map((c, i) => (st.edit === i ? cardForm(c, i) : `
             <div class="card-mini">
               <span class="meta">
-                <div class="link">🔗 ${esc(c.link)}</div>
+                <div class="link">${icon('link')} ${esc(c.link)}</div>
                 <div class="ans">${c.clues.map((cl) => esc(cl.a)).join(' · ')}</div>
               </span>
-              <button class="btn btn-sm" data-pk="edit" data-i="${i}" aria-label="Edit card">✏️</button>
-              <button class="btn btn-sm" data-pk="del" data-i="${i}" aria-label="Delete card">🗑️</button>
+              <button class="btn btn-sm" data-pk="edit" data-i="${i}" aria-label="Edit card">${icon('pencil')}</button>
+              <button class="btn btn-sm" data-pk="del" data-i="${i}" aria-label="Delete card">${icon('trash')}</button>
             </div>`)).join('')}
         </div>
         <p class="small" style="margin:0;color:#6d6385">Packs are saved in this browser. Export to share with friends, then tick the pack in the lobby when hosting.</p>
@@ -176,6 +180,7 @@ export function renderPacks(root, { onBack }) {
       case 'import': showImport(); break;
       case 'template': download('linkme-pack-template.json', JSON.stringify(TEMPLATE, null, 2)); break;
       case 'select': st.sel = el.dataset.id; st.edit = null; st.errors = []; render(); break;
+      case 'icon': p.icon = el.dataset.v; persist(); render(); break;
       case 'add': st.edit = -1; st.errors = []; renderEditor(); break;
       case 'edit': st.edit = Number(el.dataset.i); st.errors = []; renderEditor(); break;
       case 'cancel': st.edit = null; st.errors = []; renderEditor(); break;
@@ -208,7 +213,7 @@ export function renderPacks(root, { onBack }) {
     const f = e.target.dataset.pf;
     const p = pack();
     if (!f || !p) return;
-    p[f] = e.target.value.slice(0, f === 'name' ? 40 : 4) || (f === 'name' ? 'Untitled pack' : '✨');
+    p[f] = e.target.value.slice(0, 40) || 'Untitled pack';
     persist();
     renderList();
   });

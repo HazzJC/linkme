@@ -1,32 +1,32 @@
-# 🔗 LinkMe — four clues, one link
+# LinkMe — four clues, one link
 
 A party quiz for up to 16 friends, inspired by the board game **Linkee**. Each card has four
 trivia questions, read one at a time. Everyone **writes their answers down privately** — the
 answers are never revealed during the card, because they're the clues. All four answers share a
-hidden link: the first person to hit **🔗 LINK IT!** and name it wins the card and a letter.
+hidden link: the first person to hit **LINK IT!** and name it wins the card and a letter.
 First to spell **L‑I‑N‑K‑M‑E** wins.
 
 ### How a card plays
-1. **Question 1** appears on every screen. Players type an answer and hit **🔒 Lock in** (you can unlock to change it).
+1. **Question 1** appears on every screen. Players type an answer and hit **Lock in** (you can unlock to change it).
 2. Each question has a long timer (45s on Normal) that **drains faster as more players lock in** — up to 4× when nearly everyone has.
 3. When **everyone** still in has locked in, a **3‑2‑1 countdown** moves to the next question.
-4. At any moment, anyone can hit **🔗 LINK IT!** and type the link. Earlier is worth more (4 pts on Q1 → 1 pt at the final clue). A wrong link puts you out until the next card; the timer pauses while someone is guessing.
+4. At any moment, anyone can hit **LINK IT!** and type the link. Earlier is worth more (4 pts on Q1 → 1 pt at the final clue). A wrong link puts you out until the next card; the timer pauses while someone is guessing.
 5. After question 4 comes the **final clue**, with a theatrical entrance on every screen: spotlight, envelope, a typed-out clue, word-count tiles and Linky. Like real Linkee, the clue describes *the link itself* (e.g. *"Part of your five-a-day"* for Fruits). Custom pack cards without a clue show the link's letter pattern instead. Players can press *I'm stumped* to move on.
-6. **The reveal** shows the link, the real answers, and a grid of everyone's written answers with ✓/✗ — best enjoyed on the TV.
+6. **The reveal** shows the link, the real answers, and a grid of everyone's written answers with ticks and crosses — best enjoyed on the TV.
 
-- **462 cards across 18 categories**: Linkee Classics, Pop Culture, Memes & Internet, Video Games, League of Legends, Anime & Manga, Movies, Football, Nostalgia (90s & 00s), Biology & Nature, Music, Film & TV, Science & Space, Geography, History, Food & Drink, Sport, Words & Wordplay. The host picks categories (or taps **🎮 Gamer night** for Video Games + League + Memes).
+- **462 cards across 18 categories**: Linkee Classics, Pop Culture, Memes & Internet, Video Games, League of Legends, Anime & Manga, Movies, Football, Nostalgia (90s & 00s), Biology & Nature, Music, Film & TV, Science & Space, Geography, History, Food & Drink, Sport, Words & Wordplay. The host picks categories (or taps **Gamer night** for Video Games + League + Memes).
 - **Linky, your host**: an animated chain-link mascot who introduces cards, delivers the final clue, cheers winners and heckles stumped rooms.
-- **20 characters to play as**: a hand-drawn cast (Spud, Professor Hoot, Captain Pinch, Byte, Nova…), each with a personality and catchphrase. Characters react live: they think while you type, nod when you lock in, shout when you hit LINK IT!, go dizzy on a wrong guess, sulk when out, and dance with a crown when they win.
+- **20 characters to play as**: a hand-drawn, softly shaded cast (Spud, Professor Hoot, Captain Pinch, Byte, Nova…), each with a personality and catchphrase. Characters react live: they think while you type, nod when you lock in, shout when you hit LINK IT!, go dizzy on a wrong guess, sulk when out, and dance with a crown when they win.
 - **Join any time**: friends can join mid-game from the link or QR code and jump straight into the current question.
 - **Instant lobbies**: `?room=LINK-492` links, one-click copy, native share sheet, and a QR code for phone cameras.
 - **Synchronised questions, private answers**: the host's browser runs the game and broadcasts each question; answers stay on each player's device until the reveal. Speed-up timers and 3‑2‑1 countdowns keep things moving.
-- **Two ways to name the link**: *Type it* (auto-checked, typo-tolerant, host can overturn) or *Shout it* (the host judges with ✅/❌ and can tap to peek at the answer).
-- **📺 TV screen mode**: the host's screen becomes the big display with a huge QR code, big clues and floating emoji reactions. Everyone else buzzes on their phones.
-- **👍/👎 card ratings** stored in Cloudflare D1. A rankings page shows the best and worst cards and exports a CSV. Cards the crowd votes down are skipped automatically.
-- **🛠️ Custom pack creator**: build your own cards in the browser, export/import JSON decks, and tick them in the lobby.
+- **Two ways to name the link**: *Type it* (auto-checked, typo-tolerant, host can overturn) or *Shout it* (the host judges with tick/cross buttons and can tap to peek at the answer).
+- **TV screen mode**: the host's screen becomes the big display with a huge QR code, big clues and floating reaction stickers. Everyone else buzzes on their phones.
+- **/card ratings** stored in Cloudflare D1. A rankings page shows the best and worst cards and exports a CSV. Cards the crowd votes down are skipped automatically.
+- **Custom pack creator**: build your own cards in the browser, export/import JSON decks, and tick them in the lobby.
 - **Zero cost**: static files plus two tiny Pages Functions, all on Cloudflare's free tier. No Durable Objects, no game server.
 
-## 🌐 Live setup
+## Live setup
 
 | | |
 |---|---|
@@ -129,7 +129,7 @@ The cards live in `public/js/cards-a.js` … `cards-f.js`, one row per card. Fin
 ```
 
 - **Card IDs come from category + link text**, so editing a link resets that card's votes. Editing questions keeps them.
-- To drop bad cards, open **📊 Card rankings**, sort by *Worst*, export the CSV and delete those rows.
+- To drop bad cards, open **Card rankings**, sort by *Worst*, export the CSV and delete those rows.
 - The alt answers make auto-judging forgiving. Players' guesses are also typo-tolerant, and the host can overturn any verdict.
 
 ### Custom pack JSON format
@@ -139,7 +139,7 @@ The cards live in `public/js/cards-a.js` … `cards-f.js`, one row per card. Fin
   "format": "linkme-pack",
   "version": 1,
   "name": "Office in-jokes",
-  "emoji": "🏢",
+  "icon": "star",
   "cards": [
     {
       "link": "Things that are yellow",
@@ -156,7 +156,7 @@ The cards live in `public/js/cards-a.js` … `cards-f.js`, one row per card. Fin
 }
 ```
 
-`hint` is optional — without it the final clue shows the link's letter pattern. A bare array of cards, or the compact row format above, also imports. Custom packs are stored
+`icon` is optional and picks one of the pack-creator icons (`sparkle`, `star`, `heart`, `fire`, `bolt`, `crown`, `gamepad`, `music`, `book`, `globe`, `pizza`, `popcorn`, `football`, `link`). `hint` is optional — without it the final clue shows the link's letter pattern. A bare array of cards, or the compact row format above, also imports. Custom packs are stored
 in the host's browser, so only the host needs the pack. Custom cards aren't sent to the rankings
 backend.
 

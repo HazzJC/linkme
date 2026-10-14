@@ -3,6 +3,7 @@ import { CARDS, CATEGORIES, catInfo } from './cards.js';
 import { store } from './store.js';
 import { download } from './packs.js';
 import { esc } from './ui.js';
+import { icon } from './icons.js';
 
 export async function fetchRankings() {
   try {
@@ -19,10 +20,10 @@ export async function renderRankings(root, { onBack }) {
   root.innerHTML = `
     <section class="screen" id="rank-screen">
       <div class="screen-head">
-        <button class="btn btn-ghost btn-sm" data-rk="back">← Back</button>
-        <h1>📊 Card rankings</h1>
+        <button class="btn btn-ghost btn-sm" data-rk="back">${icon('arrow-left')} Back</button>
+        <h1>${icon('chart')} Card rankings</h1>
         <span class="spacer"></span>
-        <button class="btn btn-sm btn-teal" data-rk="csv">⬇️ Export CSV</button>
+        <button class="btn btn-sm btn-teal" data-rk="csv">${icon('download')} Export CSV</button>
       </div>
       <div id="rk-body"><div class="panel-dark center"><div class="spinner"></div>Loading votes…</div></div>
     </section>`;
@@ -93,7 +94,7 @@ export async function renderRankings(root, { onBack }) {
           <input class="input" data-rk="q" placeholder="Search links or answers…" value="${esc(st.q)}" />
           <select class="input" data-rk="cat" style="max-width:220px">
             <option value="all">All categories</option>
-            ${CATEGORIES.map((c) => `<option value="${c.id}" ${st.cat === c.id ? 'selected' : ''}>${c.emoji} ${esc(c.name)}</option>`).join('')}
+            ${CATEGORIES.map((c) => `<option value="${c.id}" ${st.cat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
           </select>
           <div class="seg">
             ${[['worst', 'Worst'], ['best', 'Best'], ['most', 'Most voted'], ['az', 'A–Z']].map(([k, l]) => `<button class="${st.sort === k ? 'on' : ''}" data-rk="sort" data-v="${k}">${l}</button>`).join('')}
@@ -122,13 +123,13 @@ export async function renderRankings(root, { onBack }) {
       return `
         <button class="rank-row" data-rk="row" data-id="${r.id}" aria-expanded="${st.open.has(r.id)}">
           <span class="rk">${i + 1}</span>
-          <span><span class="lk">${esc(r.link)}</span> ${my ? (my > 0 ? '👍' : '👎') : ''}<br/><span class="cc">${ci.emoji} ${esc(ci.name)}</span></span>
+          <span><span class="lk">${esc(r.link)}</span> ${my ? icon(my > 0 ? 'thumb-up' : 'thumb-down', 'my-vote') : ''}<br/><span class="cc">${icon(ci.icon)} ${esc(ci.name)}</span></span>
           <span class="votes">
-            <span>👍 ${r.up}</span><span>👎 ${r.down}</span>
+            <span>${icon('thumb-up')} ${r.up}</span><span>${icon('thumb-down')} ${r.down}</span>
             <span class="bar-mini" title="${pct}% positive"><span style="width:${pct}%"></span></span>
             <span class="net ${cls}">${r.net > 0 ? '+' : ''}${r.net}</span>
           </span>
-          ${st.open.has(r.id) ? `<span class="detail">${r.clues.map((c, n) => `<span>${n + 1}. ${esc(c.q)} → <b>${esc(c.a)}</b></span>`).join('')}<span class="muted small">id: ${esc(r.id)}</span></span>` : ''}
+          ${st.open.has(r.id) ? `<span class="detail">${r.clues.map((c, n) => `<span>${n + 1}. ${esc(c.q)} <b>${esc(c.a)}</b></span>`).join('')}<span class="muted small">id: ${esc(r.id)}</span></span>` : ''}
         </button>`;
     }).join('') || '<p class="muted">No cards match.</p>';
   }

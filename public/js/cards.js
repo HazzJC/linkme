@@ -7,24 +7,24 @@ import { RAW_F } from './cards-f.js';
 import { CLUES } from './clues.js';
 
 export const CATEGORIES = [
-  { id: 'classic', name: 'Linkee Classics', emoji: '🔗', color: '#ffd166' },
-  { id: 'pop', name: 'Pop Culture', emoji: '🌟', color: '#ff4f8b' },
-  { id: 'memes', name: 'Memes & Internet', emoji: '🐸', color: '#b5f23d' },
-  { id: 'gaming', name: 'Video Games', emoji: '🎮', color: '#a58bff' },
-  { id: 'lol', name: 'League of Legends', emoji: '⚔️', color: '#c89b3c' },
-  { id: 'anime', name: 'Anime & Manga', emoji: '🍥', color: '#ff9ecb' },
-  { id: 'movies', name: 'Movies', emoji: '🍿', color: '#ffb347' },
-  { id: 'football', name: 'Football', emoji: '🥅', color: '#5dd39e' },
-  { id: 'nostalgia', name: 'Nostalgia (90s & 00s)', emoji: '📼', color: '#c3a6ff' },
-  { id: 'bio', name: 'Biology & Nature', emoji: '🧬', color: '#2ee27a' },
-  { id: 'music', name: 'Music', emoji: '🎵', color: '#ffc93c' },
-  { id: 'screen', name: 'Film & TV', emoji: '🎬', color: '#ff8a3d' },
-  { id: 'science', name: 'Science & Space', emoji: '🔭', color: '#4cc3ff' },
-  { id: 'geo', name: 'Geography', emoji: '🌍', color: '#19d3c5' },
-  { id: 'history', name: 'History', emoji: '🏛️', color: '#e8b87a' },
-  { id: 'food', name: 'Food & Drink', emoji: '🍕', color: '#ff7a7a' },
-  { id: 'sport', name: 'Sport', emoji: '⚽', color: '#7cf2b0' },
-  { id: 'words', name: 'Words & Wordplay', emoji: '🔤', color: '#f5a3ff' },
+  { id: 'classic', icon: 'link', name: 'Linkee Classics', color: '#ffd166' },
+  { id: 'pop', icon: 'pop', name: 'Pop Culture', color: '#ff4f8b' },
+  { id: 'memes', icon: 'memes', name: 'Memes & Internet', color: '#b5f23d' },
+  { id: 'gaming', icon: 'gamepad', name: 'Video Games', color: '#a58bff' },
+  { id: 'lol', icon: 'swords', name: 'League of Legends', color: '#c89b3c' },
+  { id: 'anime', icon: 'swirl', name: 'Anime & Manga', color: '#ff9ecb' },
+  { id: 'movies', icon: 'popcorn', name: 'Movies', color: '#ffb347' },
+  { id: 'football', icon: 'football', name: 'Football', color: '#5dd39e' },
+  { id: 'nostalgia', icon: 'cassette', name: 'Nostalgia (90s & 00s)', color: '#c3a6ff' },
+  { id: 'bio', icon: 'dna', name: 'Biology & Nature', color: '#2ee27a' },
+  { id: 'music', icon: 'music', name: 'Music', color: '#ffc93c' },
+  { id: 'screen', icon: 'clapper', name: 'Film & TV', color: '#ff8a3d' },
+  { id: 'science', icon: 'atom', name: 'Science & Space', color: '#4cc3ff' },
+  { id: 'geo', icon: 'globe', name: 'Geography', color: '#19d3c5' },
+  { id: 'history', icon: 'columns', name: 'History', color: '#e8b87a' },
+  { id: 'food', icon: 'pizza', name: 'Food & Drink', color: '#ff7a7a' },
+  { id: 'sport', icon: 'medal', name: 'Sport', color: '#7cf2b0' },
+  { id: 'words', icon: 'book', name: 'Words & Wordplay', color: '#f5a3ff' },
 ];
 
 export const CUSTOM_COLOR = '#ffb07a';
@@ -32,7 +32,7 @@ export const CUSTOM_COLOR = '#ffb07a';
 const CAT_MAP = new Map(CATEGORIES.map((c) => [c.id, c]));
 
 export function catInfo(id) {
-  return CAT_MAP.get(id) || { id, name: 'Custom', emoji: '✨', color: CUSTOM_COLOR };
+  return CAT_MAP.get(id) || { id, name: 'Custom', icon: 'sparkle', color: CUSTOM_COLOR };
 }
 
 export function slug(s) {
@@ -47,7 +47,7 @@ export function slug(s) {
 }
 
 // The "further clue" shown after question 4 when a card has no written hint:
-// the shape of the link, e.g. "Taylor Swift albums" → "T_____ S____ a_____".
+// the shape of the link, e.g. "Taylor Swift albums" becomes "T_____ S____ a_____".
 export function autoHint(link) {
   return String(link).replace(/[\p{L}\p{N}]+/gu, (w) => w[0] + '_'.repeat(w.length - 1));
 }

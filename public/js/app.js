@@ -9,9 +9,9 @@ import { renderPacks } from './packs-ui.js';
 import { renderRankings, fetchRankings } from './rankings-ui.js';
 import { CHARACTERS, charSvg, charFor } from './characters.js';
 import { linkyHtml, quip } from './mascot.js';
+import { icon, sticker, REACTIONS } from './icons.js';
 
 const app = document.getElementById('app');
-const REACTIONS = ['😂', '🔥', '🤯', '😭', '👏', '🤔', '💀', '❤️'];
 
 const S = {
   profile: getProfile(),
@@ -38,14 +38,26 @@ const S = {
 
 /* ================================================================ helpers */
 
-const CHAIN_SVG = `<svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-35 32 32)">
-  <rect x="6" y="20" width="32" height="24" rx="12" fill="none" stroke="#160d2e" stroke-width="10"/><rect x="6" y="20" width="32" height="24" rx="12" fill="none" stroke="#ff4f8b" stroke-width="5"/>
-  <rect x="26" y="20" width="32" height="24" rx="12" fill="none" stroke="#160d2e" stroke-width="10"/><rect x="26" y="20" width="32" height="24" rx="12" fill="none" stroke="#ffc93c" stroke-width="5"/>
-  <path d="M38 22v6" stroke="#160d2e" stroke-width="10"/><path d="M38 21v8" stroke="#ff4f8b" stroke-width="5"/></g></svg>`;
+// Two interlocked links: B passes over A at the top crossing, A over B at the bottom.
+const CHAIN_SVG = (() => {
+  const link = (x, col) => `<rect x="${x}" y="19" width="40" height="26" rx="13" fill="none" stroke="#160d2e" stroke-width="11"/>
+    <rect x="${x}" y="19" width="40" height="26" rx="13" fill="none" stroke="${col}" stroke-width="5.5"/>
+    <rect x="${x}" y="19" width="40" height="26" rx="13" fill="none" stroke="url(#chr-shade)" stroke-width="5.5"/>
+    <path d="M${x + 4} 30c0-5 3-8.5 8-9.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".75"/>`;
+  const over = 'M44.6 37.9A13 13 0 0 1 35.3 44.8';
+  return `<svg viewBox="0 0 80 64" aria-hidden="true"><g transform="rotate(-28 40 32)">
+    ${link(6, '#ff4f8b')}${link(34, '#ffc93c')}
+    <path d="${over}" fill="none" stroke="#160d2e" stroke-width="11"/><path d="${over}" fill="none" stroke="#ff4f8b" stroke-width="5.5"/><path d="${over}" fill="none" stroke="#d63a73" stroke-width="5.5" opacity=".35"/>
+  </g></svg>`;
+})();
+
+const SPARK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 7.2 7.4 2.8-7.4 2.8L12 22.5l-2.6-8.2L2 11.5l7.4-2.8z" fill="currentColor" stroke="#160d2e" stroke-width="2" stroke-linejoin="round"/></svg>';
 
 function logoHtml(small = false) {
   const word = (w, off) => [...w].map((ch, i) => `<span style="--i:${i + off}">${ch}</span>`).join('');
-  return `<h1 class="brand ${small ? 'sm' : ''}" aria-label="LinkMe"><span class="bw">${word('Link', 0)}</span><span class="bchain">${CHAIN_SVG}</span><span class="bw bw2">${word('Me', 5)}</span></h1>`;
+  const deco = small ? '' : `<svg class="bswoosh" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path d="M6 20C70 6 180 4 294 14" fill="none" stroke="#160d2e" stroke-width="11" stroke-linecap="round"/><path d="M6 20C70 6 180 4 294 14" fill="none" stroke="#19d3c5" stroke-width="5" stroke-linecap="round"/></svg>
+    <i class="bspark k1">${SPARK_SVG}</i><i class="bspark k2">${SPARK_SVG}</i><i class="bspark k3">${SPARK_SVG}</i>`;
+  return `<h1 class="brand ${small ? 'sm' : ''}" aria-label="LinkMe"><span class="bw" aria-hidden="true">${word('Link', 0)}</span><span class="bchain">${CHAIN_SVG}</span><span class="bw bw2" aria-hidden="true">${word('Me', 5)}</span>${deco}</h1>`;
 }
 
 // One character avatar. `p` is a player (or profile) with a `char` id.
@@ -167,16 +179,16 @@ function renderHome() {
       </div>
       ${profileHtml()}
       <div class="home-actions">
-        <button class="btn btn-big btn-pink btn-block" data-act="host">🎤 Host a game</button>
+        <button class="btn btn-big btn-pink btn-block" data-act="host">${icon('mic')} Host a game</button>
         <form class="join-row" data-form="join">
           <input class="input mono" name="code" placeholder="LINK-123" maxlength="9" autocomplete="off" autocapitalize="characters" aria-label="Room code" />
           <button class="btn btn-sun" type="submit">Join</button>
         </form>
       </div>
       <div class="home-links">
-        <button class="btn btn-ghost btn-sm" data-act="packs">🛠️ Pack creator</button>
-        <button class="btn btn-ghost btn-sm" data-act="rankings">📊 Card rankings</button>
-        <button class="btn btn-ghost btn-sm" data-act="help">❓ How to play</button>
+        <button class="btn btn-ghost btn-sm" data-act="packs">${icon('tools')} Pack creator</button>
+        <button class="btn btn-ghost btn-sm" data-act="rankings">${icon('chart')} Card rankings</button>
+        <button class="btn btn-ghost btn-sm" data-act="help">${icon('help')} How to play</button>
       </div>
       <p class="foot">${CARDS.length} cards · ${CATEGORIES.length} categories · peer-to-peer, no sign-up.<br/>Inspired by the board game Linkee.</p>
     </section>`;
@@ -192,10 +204,10 @@ function renderJoin(code) {
         ${linkyHtml('excited', 'Pick a name and a character, then hop in!')}
       </div>
       ${profileHtml()}
-      <button class="btn btn-big btn-pink btn-block" data-act="join" data-code="${esc(code)}">Join ${esc(code)} →</button>
+      <button class="btn btn-big btn-pink btn-block" data-act="join" data-code="${esc(code)}">Join ${esc(code)} ${icon('arrow-right')}</button>
       <div class="home-links">
-        <button class="btn btn-ghost btn-sm" data-act="home">← Back</button>
-        <button class="btn btn-ghost btn-sm" data-act="help">❓ How to play</button>
+        <button class="btn btn-ghost btn-sm" data-act="home">${icon('arrow-left')} Back</button>
+        <button class="btn btn-ghost btn-sm" data-act="help">${icon('help')} How to play</button>
       </div>
     </section>`;
   if (!S.profile.name) setTimeout(() => document.getElementById('nm')?.focus(), 50);
@@ -206,17 +218,17 @@ function showHelp() {
     <div class="how">
       <h2>How to play LinkMe</h2>
       <ol>
-        <li>Each card has <b>four questions</b>, shown one at a time. <b>Write your answer</b> and hit <b>🔒 Lock in</b>. Nobody sees the answers until the end — they're your clues.</li>
-        <li>The four answers share a hidden <b>link</b>. The moment you think you know it, hit <b>🔗 LINK IT!</b> and type it in.</li>
+        <li>Each card has <b>four questions</b>, shown one at a time. <b>Write your answer</b> and hit <b>${icon('lock')} Lock in</b>. Nobody sees the answers until the end — they're your clues.</li>
+        <li>The four answers share a hidden <b>link</b>. The moment you think you know it, hit <b>${icon('link')} LINK IT!</b> and type it in.</li>
         <li>Link it early for more points: <b>4 pts</b> during question 1, down to <b>1 pt</b> at the final clue.</li>
         <li>Wrong link? You're out until the next card — everyone else plays on.</li>
         <li>The timer speeds up as more players lock in. When <b>everyone</b> has locked in, it's <b>3‑2‑1</b> and on to the next question.</li>
         <li>After question 4 comes a <b>final clue</b> showing the shape of the link.</li>
         <li>Win a card, earn a letter. In <b>Race to LINKME</b>, the first to spell <b>L‑I‑N‑K‑M‑E</b> wins.</li>
-        <li>At the end of each card, see everyone's answers — then vote 👍 or 👎 on the card.</li>
+        <li>At the end of each card, see everyone's answers — then vote ${icon('thumb-up')} or ${icon('thumb-down')} on the card.</li>
       </ol>
       <div class="example">
-        <b>Example:</b> the answers are Red · 1989 · Fearless · Folklore → the link is <b>Taylor Swift albums</b>.
+        <b>Example:</b> the answers are Red · 1989 · Fearless · Folklore — the link is <b>Taylor Swift albums</b>.
       </div>
       <p class="small" style="margin-top:1rem"><b>Living room?</b> Host on a laptop hooked up to the TV, switch on <b>TV screen mode</b>, and everyone plays from their phones by scanning the QR code.</p>
     </div>`);
@@ -231,8 +243,8 @@ function showShare() {
       <div class="room-code-big">${esc(S.code)}</div>
       <div class="url-box">${esc(url)}</div>
       <div class="row" style="justify-content:center">
-        <button class="btn btn-sun" data-copy>📋 Copy link</button>
-        ${navigator.share ? '<button class="btn btn-teal" data-share>📤 Share</button>' : ''}
+        <button class="btn btn-sun" data-copy>${icon('copy')} Copy link</button>
+        ${navigator.share ? `<button class="btn btn-teal" data-share>${icon('share')} Share</button>` : ''}
       </div>
       <p class="small" style="margin:0">Point a phone camera at the QR code to join instantly.</p>
     </div>`);
@@ -283,7 +295,7 @@ function buildDeck(settings) {
   if (settings.skipBad) pool = pool.filter((c) => !isBad(c.id));
   pool = pool.map((c) => {
     const ci = catInfo(c.cat);
-    return { ...c, catName: ci.name, catEmoji: ci.emoji, catColor: ci.color, hint: c.hint || autoHint(c.link), hintAuto: !c.hint };
+    return { ...c, catName: ci.name, catIcon: ci.icon, catColor: ci.color, hint: c.hint || autoHint(c.link), hintAuto: !c.hint };
   });
   const custom = packCards(settings.packs || []);
   const played = new Set(store.get('played', []));
@@ -363,7 +375,7 @@ async function resumeHosting(code, saved) {
   S.hostNet = net;
   S.game = Game.restore(saved, { host: hostProfile(), onChange: onGameChange, buildDeck });
   onGameChange();
-  if (S.game.s.paused) toast('Room restored — press ▶ Resume when everyone is back.', 'ok');
+  if (S.game.s.paused) toast('Room restored — press Resume when everyone is back.', 'ok');
   fetchRankings().then((r) => { S.rankings = r?.votes || null; });
 }
 
@@ -463,7 +475,7 @@ function onClientMessage(msg) {
 
 function showReaction({ pid, e }) {
   const p = playerById(pid);
-  floatEmoji(e, p?.name || '');
+  floatEmoji(sticker(e), p?.name || '');
   sfx.pop();
 }
 
@@ -491,7 +503,7 @@ async function leaveRoom(silent = false) {
   renderHome();
 }
 
-/* ================================================================ state → UI */
+/* ================================================================ state to UI */
 
 function applyState(pub) {
   if (!isHost()) {
@@ -515,7 +527,7 @@ function feedback(prev, cur) {
   if (cur.players.length > prev.players.length) {
     sfx.join();
     const known = new Set(prev.players.map((p) => p.id));
-    for (const p of cur.players) if (!known.has(p.id) && p.id !== mine) floatEmoji('👋', `${p.name} joined`);
+    for (const p of cur.players) if (!known.has(p.id) && p.id !== mine) floatEmoji(icon('wave'), `${p.name} joined`);
   }
   if (cur.phase !== prev.phase || cur.cardNo !== prev.cardNo) {
     if (cur.phase === 'intro') {
@@ -635,14 +647,14 @@ function headerHtml(v) {
   if (v.phase !== 'lobby' && v.phase !== 'over') count = `Card ${v.cardNo}${v.total ? `/${v.total}` : ''}`;
   return `
     ${logoHtml(true)}
-    <button class="code-chip" data-act="share" title="Invite friends">🔗 ${esc(v.code)}</button>
+    <button class="code-chip" data-act="share" title="Invite friends">${icon('link')} ${esc(v.code)}</button>
     <span class="card-count">${count}</span>
     <span class="spacer"></span>
     <span class="net-dot ${S.net === 'online' ? '' : 'bad'}" title="${S.net === 'online' ? 'Connected' : 'Reconnecting…'}"></span>
-    ${isHost() ? `<button class="icon-btn ${v.settings.tv ? 'on' : ''}" data-act="tv" title="TV screen mode" aria-pressed="${!!v.settings.tv}">📺</button>` : ''}
-    <button class="icon-btn" data-act="mute" title="Sound on/off">${isMuted() ? '🔇' : '🔊'}</button>
-    <button class="icon-btn" data-act="help" title="How to play">❓</button>
-    <button class="icon-btn" data-act="leave" title="${isHost() ? 'End game' : 'Leave'}">🚪</button>`;
+    ${isHost() ? `<button class="icon-btn ${v.settings.tv ? 'on' : ''}" data-act="tv" title="TV screen mode" aria-pressed="${!!v.settings.tv}">${icon('tv')}</button>` : ''}
+    <button class="icon-btn" data-act="mute" title="Sound on/off">${icon(isMuted() ? 'mute' : 'volume')}</button>
+    <button class="icon-btn" data-act="help" title="How to play">${icon('help')}</button>
+    <button class="icon-btn" data-act="leave" title="${isHost() ? 'End game' : 'Leave'}">${icon('exit')}</button>`;
 }
 
 function boardHtml(v) {
@@ -653,7 +665,7 @@ function boardHtml(v) {
   return sorted.map((p) => `
     <div class="pl ${p.id === S.profile.id ? 'me' : ''} ${p.connected ? '' : 'off'} ${p.out ? 'out' : ''} ${p.lockedIn && v.phase === 'play' ? 'lockedin' : ''} ${v.buzz?.pid === p.id || (v.phase === 'verdict' && v.verdict?.pid === p.id) ? 'buzzing' : ''} ${p.id === leaderId ? 'leader' : ''} ${popFor === p.id ? 'gain' : ''}" style="--pc:${p.color}">
       ${charHtml(p, moodFor(p, v))}
-      ${p.typing && !p.lockedIn ? '<span class="typing" title="Typing…">✍️</span>' : ''}
+      ${p.typing && !p.lockedIn ? `<span class="typing" title="Typing…">${icon('pencil')}</span>` : ''}
       <span class="meta">
         <span class="nm">${esc(p.name)}</span>
         ${lettersHtml(p.letters, popFor === p.id)}
@@ -672,9 +684,9 @@ function renderLobby(v) {
         <span class="label">Room code</span>
         <div class="room-code-big">${esc(v.code)}</div>
         <div class="share-row">
-          <button class="btn btn-sun btn-sm" data-act="copy">📋 Copy invite link</button>
-          <button class="btn btn-teal btn-sm" data-act="share">📱 QR code</button>
-          ${navigator.share ? '<button class="btn btn-ghost btn-sm" data-act="nshare">📤 Share</button>' : ''}
+          <button class="btn btn-sun btn-sm" data-act="copy">${icon('copy')} Copy invite link</button>
+          <button class="btn btn-teal btn-sm" data-act="share">${icon('qr')} QR code</button>
+          ${navigator.share ? `<button class="btn btn-ghost btn-sm" data-act="nshare">${icon('share')} Share</button>` : ''}
         </div>
         <span class="muted small">Friends open the link or scan the code — no app, no sign-up.</span>
       </div>
@@ -689,7 +701,7 @@ function renderLobby(v) {
     if (!p) { slots.push(`<div class="slot"><span class="empty">${i + 1}</span></div>`); continue; }
     slots.push(`
       <div class="slot filled ${fresh.has(p.id) ? 'new' : ''} ${p.connected ? '' : 'off'}" style="--pc:${p.color}">
-        ${host && p.id !== v.hostId ? `<button class="kick" data-act="kick" data-pid="${esc(p.id)}" title="Remove ${esc(p.name)}">✕</button>` : ''}
+        ${host && p.id !== v.hostId ? `<button class="kick" data-act="kick" data-pid="${esc(p.id)}" title="Remove ${esc(p.name)}">${icon('kick')}</button>` : ''}
         ${charHtml(p, fresh.has(p.id) ? 'wave' : p.connected ? 'idle' : 'out', 'md')}
         <span class="nm">${esc(p.name)}</span>
         ${p.id === v.hostId ? '<span class="host-tag">Host</span>' : ''}
@@ -719,16 +731,16 @@ function lobbyLinky(v) {
 
 function waitingHtml(v) {
   const s = v.settings;
-  const cats = s.cats.length === CATEGORIES.length ? 'All categories' : s.cats.map((id) => catInfo(id).emoji + ' ' + catInfo(id).name).join(', ');
+  const cats = s.cats.length === CATEGORIES.length ? 'All categories' : s.cats.map((id) => catInfo(id).name).join(', ');
   return `
     <div class="panel-dark waiting">
       <h2>Waiting for the host to start<span class="dots"><span>.</span><span>.</span><span>.</span></span></h2>
       <div class="settings-summary">
-        <span>${s.mode === 'linkme' ? '🏁 Race to LINKME' : `🃏 ${s.length} cards`}</span>
-        <span>⏱️ ${SPEEDS[s.speed]?.label || 'Normal'}</span>
-        <span>${s.judging === 'auto' ? '⌨️ Type your answers' : '🗣️ Shout your answers'}</span>
+        <span>${s.mode === 'linkme' ? `${icon('flag')} Race to LINKME` : `${icon('cards')} ${s.length} cards`}</span>
+        <span>${icon('timer')} ${SPEEDS[s.speed]?.label || 'Normal'}</span>
+        <span>${s.judging === 'auto' ? `${icon('keyboard')} Type your answers` : `${icon('speech')} Shout your answers`}</span>
         <span>${esc(cats)}</span>
-        ${s.packNames.length ? `<span>✨ ${esc(s.packNames.join(', '))}</span>` : ''}
+        ${s.packNames.length ? `<span>${icon('sparkle')} ${esc(s.packNames.join(', '))}</span>` : ''}
       </div>
       <p class="muted small" style="margin:.9rem 0 0">Tip: press <b>Space</b> to buzz on a keyboard.</p>
     </div>`;
@@ -750,20 +762,20 @@ function settingsHtml() {
       <h2>Game settings</h2>
       <div class="set">
         <div class="row"><span class="label" style="margin:0">Categories</span><span class="spacer"></span>
-          <button class="btn btn-sm" data-act="cats-gamer">🎮 Gamer night</button><button class="btn btn-sm" data-act="cats-all">All</button><button class="btn btn-sm" data-act="cats-none">None</button></div>
+          <button class="btn btn-sm" data-act="cats-gamer">${icon('gamepad')} Gamer night</button><button class="btn btn-sm" data-act="cats-all">All</button><button class="btn btn-sm" data-act="cats-none">None</button></div>
         <div class="chips">
-          ${CATEGORIES.map((c) => `<button class="chip cat-chip ${s.cats.includes(c.id) ? 'on' : 'off'}" style="--c:${c.color}" data-act="cat" data-v="${c.id}" aria-pressed="${s.cats.includes(c.id)}">${c.emoji} ${esc(c.name)} <span class="count">${counts[c.id] || 0}</span></button>`).join('')}
+          ${CATEGORIES.map((c) => `<button class="chip cat-chip ${s.cats.includes(c.id) ? 'on' : 'off'}" style="--c:${c.color}" data-act="cat" data-v="${c.id}" aria-pressed="${s.cats.includes(c.id)}">${icon(c.icon)} ${esc(c.name)} <span class="count">${counts[c.id] || 0}</span></button>`).join('')}
         </div>
       </div>
       <div class="set">
         <span class="label">Custom packs</span>
-        ${packs.length ? `<div class="chips">${packs.map((p) => `<button class="chip ${s.packs.includes(p.id) ? 'on' : 'off'}" style="--c:#ffb07a" data-act="pack" data-v="${p.id}" aria-pressed="${s.packs.includes(p.id)}">${esc(p.emoji)} ${esc(p.name)} <span class="count">${p.cards.length}</span></button>`).join('')}</div>`
-          : '<span class="hint">No custom packs yet — make one in the 🛠️ Pack creator from the home screen.</span>'}
+        ${packs.length ? `<div class="chips">${packs.map((p) => `<button class="chip ${s.packs.includes(p.id) ? 'on' : 'off'}" style="--c:#ffb07a" data-act="pack" data-v="${p.id}" aria-pressed="${s.packs.includes(p.id)}">${icon(p.icon || 'sparkle')} ${esc(p.name)} <span class="count">${p.cards.length}</span></button>`).join('')}</div>`
+          : `<span class="hint">No custom packs yet — make one in the ${icon('tools')} Pack creator from the home screen.</span>`}
       </div>
       <div class="set">
         <span class="label">Game length</span>
         <div class="row">
-          ${seg('mode', [['linkme', '🏁 Race to LINKME'], ['points', '🃏 Fixed cards']], s.mode)}
+          ${seg('mode', [['linkme', `${icon('flag')} Race to LINKME`], ['points', `${icon('cards')} Fixed cards`]], s.mode)}
           ${s.mode === 'points' ? seg('length', [[8, '8'], [12, '12'], [16, '16'], [24, '24']], s.length) : ''}
         </div>
         <span class="hint">${s.mode === 'linkme' ? 'Win a card, earn a letter. First to spell L-I-N-K-M-E wins.' : 'Play a set number of cards — most points wins.'}</span>
@@ -774,13 +786,13 @@ function settingsHtml() {
       </div>
       <div class="set">
         <span class="label">Answering</span>
-        ${seg('judging', [['auto', '⌨️ Type it (auto-checked)'], ['host', '🗣️ Shout it (host judges)']], s.judging)}
+        ${seg('judging', [['auto', `${icon('keyboard')} Type it (auto-checked)`], ['host', `${icon('speech')} Shout it (host judges)`]], s.judging)}
       </div>
       <label class="switch"><input type="checkbox" data-act="toggle" data-k="hostPlays" ${s.hostPlays ? 'checked' : ''}/> I'm playing too (host gets a buzzer)</label>
-      <label class="switch"><input type="checkbox" data-act="toggle" data-k="tv" ${s.tv ? 'checked' : ''}/> 📺 TV screen mode (this screen is the big display)</label>
+      <label class="switch"><input type="checkbox" data-act="toggle" data-k="tv" ${s.tv ? 'checked' : ''}/> ${icon('tv')} TV screen mode (this screen is the big display)</label>
       <label class="switch"><input type="checkbox" data-act="toggle" data-k="skipBad" ${s.skipBad ? 'checked' : ''}/> Skip cards the crowd voted down${S.rankings ? ` <span class="hint">(${bad} flagged)</span>` : ''}</label>
       <button class="btn btn-big btn-pink btn-block" data-act="start" ${size && players ? '' : 'disabled'}>
-        ${!players ? 'Waiting for players…' : !size ? 'Pick at least one category' : `Start game ▶ <span style="opacity:.75;font-size:.8em">${size} cards</span>`}
+        ${!players ? 'Waiting for players…' : !size ? 'Pick at least one category' : `Start game ${icon('play')} <span style="opacity:.75;font-size:.8em">${size} cards</span>`}
       </button>
     </div>`;
 }
@@ -806,7 +818,7 @@ function hintHtml(card) {
     : `<div class="hint-text">“${esc(card.hint)}”</div>`;
   const words = !card.hintAuto && card.linkWords
     ? `<div class="hint-meta">The link is ${card.linkWords} word${card.linkWords === 1 ? '' : 's'}</div>` : '';
-  return `<div class="hint-card"><div class="kicker">🔎 Final clue</div>${body}${words}</div>`;
+  return `<div class="hint-card"><div class="kicker">${icon('search')} Final clue</div>${body}${words}</div>`;
 }
 
 function renderCard(v) {
@@ -817,15 +829,15 @@ function renderCard(v) {
   const playerOnTv = !isHost() && v.settings.tv;
   const inPlay = ['play', 'buzzed', 'verdict'].includes(v.phase);
   const pts = 4 - Math.max(0, Math.min(3, v.qIdx));
-  const stageLabel = v.qIdx >= CLUE_STAGE ? '🔎 Final clue' : `Question ${v.qIdx + 1} of 4`;
+  const stageLabel = v.qIdx >= CLUE_STAGE ? `${icon('search')} Final clue` : `Question ${v.qIdx + 1} of 4`;
 
   patch(document.getElementById('s-head'), `
     <div class="stage-head">
-      <span class="cat-badge">${esc(c.catEmoji)} ${esc(c.catName)}</span>
+      <span class="cat-badge">${icon(c.catIcon)} ${esc(c.catName)}</span>
       ${inPlay ? `<span class="cat-badge" style="--cat:var(--paper)">${stageLabel}</span>
-        <span class="cat-badge" style="--cat:var(--sun)">⚡ Link it now: ${pts} pt${pts === 1 ? '' : 's'}</span>` : ''}
-      ${inPlay && v.eligibleCount ? `<span class="lock-count">🔒 ${v.lockCount}/${v.eligibleCount} locked in</span>` : ''}
-      ${playerOnTv ? '<span class="look-tv">📺 Questions are on the big screen</span>' : ''}
+        <span class="cat-badge" style="--cat:var(--sun)">${icon('bolt')} Link it now: ${pts} pt${pts === 1 ? '' : 's'}</span>` : ''}
+      ${inPlay && v.eligibleCount ? `<span class="lock-count">${icon('lock')} ${v.lockCount}/${v.eligibleCount} locked in</span>` : ''}
+      ${playerOnTv ? `<span class="look-tv">${icon('tv')} Questions are on the big screen</span>` : ''}
     </div>`);
 
   const t = v.timer;
@@ -834,7 +846,7 @@ function renderCard(v) {
     const attrs = `data-end="${t.endsAt}" data-base="${t.base}" data-rate="${t.rate}" data-rem="${t.remaining}" data-paused="${v.paused ? 1 : 0}"`;
     timer = `<div class="row" style="flex-wrap:nowrap">
       <div class="timer ${v.paused ? 'paused' : ''} ${t.rate > 1.05 ? 'fast' : ''}" style="flex:1" ${attrs}><div class="fill"></div></div>
-      ${t.rate > 1.05 && !v.paused ? `<span class="rate-chip" title="Speeding up as players lock in">⏩ ${t.rate.toFixed(1)}×</span>` : ''}
+      ${t.rate > 1.05 && !v.paused ? `<span class="rate-chip" title="Speeding up as players lock in">${icon('faster')} ${t.rate.toFixed(1)}×</span>` : ''}
       <span class="timer-label" ${attrs}></span></div>`;
   }
   patch(document.getElementById('s-timer'), timer);
@@ -846,7 +858,7 @@ function renderCard(v) {
     main = `
       <div class="intro">
         <div class="big-num">${v.cardNo}</div>
-        <div class="intro-cat"><span class="cat-badge">${esc(c.catEmoji)} ${esc(c.catName)}</span></div>
+        <div class="intro-cat"><span class="cat-badge">${icon(c.catIcon)} ${esc(c.catName)}</span></div>
         ${linkyHtml('excited', quip('cardIntro', v.cardNo, { n: v.cardNo, cat: c.catName }), { cls: 'center' })}
       </div>`;
   } else if (v.phase === 'reveal') {
@@ -869,11 +881,11 @@ function clueShowHtml(v) {
       <div class="cs-envelope">
         <div class="env-back"></div>
         <div class="env-card">
-          <div class="kicker">🔎 Final clue</div>
+          <div class="kicker">${icon('search')} Final clue</div>
           <div class="cs-text" data-type="${esc(c.hint)}" aria-hidden="true"></div>
           ${tiles}
         </div>
-        <div class="env-front"><span class="env-seal">🔗</span></div>
+        <div class="env-front"><span class="env-seal">${icon('link')}</span></div>
         <div class="env-flap"></div>
       </div>
       <div class="cs-host">${linkyHtml('excited', quip('clue', v.cardNo))}</div>
@@ -919,7 +931,7 @@ function questionsHtml(v, compact) {
     if (playing) {
       const ans = myAnswer(i);
       if (current && !my?.lockedIn) mine = '';
-      else mine = `<div class="mine ${ans ? '' : 'empty'}">✍️ ${ans ? esc(ans) : 'No answer'}</div>`;
+      else mine = `<div class="mine ${ans ? '' : 'empty'}">${icon('pencil')} ${ans ? esc(ans) : 'No answer'}</div>`;
     }
     return `
       <div class="clue ${current ? 'current fresh-q' : ''}">
@@ -932,7 +944,7 @@ function questionsHtml(v, compact) {
 }
 
 function bannerHtml(v) {
-  if (v.paused) return '<div class="banner" style="background:var(--violet)">⏸️ Paused by the host</div>';
+  if (v.paused) return `<div class="banner" style="background:var(--violet)"><span class="av">${icon('pause')}</span> Paused by the host</div>`;
   if (v.phase === 'play' && v.countdown && v.timer) {
     const next = v.qIdx >= CLUE_STAGE ? 'Revealing the link' : v.qIdx === 3 ? 'Final clue' : `Question ${v.qIdx + 2}`;
     return `<div class="countdown-banner">Everyone's locked in! ${next} in <span class="countdown" data-cd="${v.timer.endsAt}">3</span></div>`;
@@ -948,9 +960,9 @@ function bannerHtml(v) {
     const p = playerById(vd.pid);
     const who = vd.pid === S.profile.id ? 'You' : esc(p?.name || 'Someone');
     const guess = vd.text ? ` <span class="guess">${esc(vd.text)}</span>` : '';
-    if (vd.correct) return `<div class="banner right"><span class="av">✅</span><span><b>${who}</b>${guess} — that's the link!${vd.overturned ? ' (host\'s call)' : ''}</span></div>`;
+    if (vd.correct) return `<div class="banner right"><span class="av">${icon('check-circle')}</span><span><b>${who}</b>${guess} — that's the link!${vd.overturned ? ' (host\'s call)' : ''}</span></div>`;
     const why = vd.timeout ? 'ran out of time' : `${guess} — wrong link!`;
-    return `<div class="banner wrong"><span class="av">❌</span><span><b>${who}</b> ${why} Out until the next card.${vd.overturned ? ' (host\'s call)' : ''}</span></div>`;
+    return `<div class="banner wrong"><span class="av">${icon('x-circle')}</span><span><b>${who}</b> ${why} Out until the next card.${vd.overturned ? ' (host\'s call)' : ''}</span></div>`;
   }
   return '';
 }
@@ -965,19 +977,19 @@ function revealHtml(v) {
   return `
     <div class="reveal">
       <div class="link-card">
-        <div class="kicker">🔗 The link was</div>
+        <div class="kicker">${icon('link')} The link was</div>
         <div class="the-link">${chars}</div>
-        ${c.hint && !c.hintAuto ? `<div class="reveal-clue">🔎 Clue: “${esc(c.hint)}”</div>` : ''}
+        ${c.hint && !c.hintAuto ? `<div class="reveal-clue">${icon('search')} Clue: “${esc(c.hint)}”</div>` : ''}
       </div>
       ${w
         ? `<div class="winner">${charHtml(w, 'winner')}<span>${w.id === S.profile.id ? 'You got it!' : `${esc(w.name)} got it!`}</span><span class="pts">+${r.points} pt${r.points === 1 ? '' : 's'}${r.letter ? ` · letter ${r.letter}` : ''}</span></div>`
         : linkyHtml('sad', quip('nobody', v.cardNo), { cls: 'center' })}
       ${w ? linkyHtml('cheering', quip('correct', v.cardNo, { name: w.id === S.profile.id ? 'You' : w.name }), { cls: 'center' }) : ''}
-      ${spelled ? `<div class="winner" style="color:var(--sun);font-size:1.5rem">🎉 ${esc(w.name)} spelled LINKME!</div>` : ''}
+      ${spelled ? `<div class="winner" style="color:var(--sun);font-size:1.5rem">${icon('party')} ${esc(w.name)} spelled LINKME!</div>` : ''}
       <div class="sheet-wrap">
         <table class="sheet">
           <thead>
-            <tr><th></th>${c.questions.map((q, i) => `<th title="${esc(q)}" style="--i:${i}"><span class="qn">Q${i + 1}</span>${esc(c.answers[i])}</th>`).join('')}<th>✓</th></tr>
+            <tr><th></th>${c.questions.map((q, i) => `<th title="${esc(q)}" style="--i:${i}"><span class="qn">Q${i + 1}</span>${esc(c.answers[i])}</th>`).join('')}<th>${icon('check')}</th></tr>
           </thead>
           <tbody>
             ${sheet.map((row, ri) => {
@@ -1007,7 +1019,7 @@ function overHtml(v) {
     </div>` : '<div class="step"></div>';
   return `
     <div class="over">
-      <h2>🏆 ${p1 ? `${esc(p1.name)} wins!` : 'Game over'}</h2>
+      <h2>${icon('trophy')} ${p1 ? `${esc(p1.name)} wins!` : 'Game over'}</h2>
       <div class="podium">${step(p2, 'p2', 2)}${step(p1, 'p1', 1)}${step(p3, 'p3', 3)}</div>
       ${p1 ? linkyHtml('cheering', `${quip('win', p1.letters + p1.score, { name: p1.name })} “${charFor(p1.char).catchphrase}”`, { cls: 'center' }) : ''}
       <div class="standings">
@@ -1020,7 +1032,7 @@ function overHtml(v) {
           </div>`).join('')}
       </div>
       ${isHost()
-        ? '<div class="row" style="justify-content:center"><button class="btn btn-big btn-pink" data-act="lobby">🔁 Play again</button></div>'
+        ? `<div class="row" style="justify-content:center"><button class="btn btn-big btn-pink" data-act="lobby">${icon('repeat')} Play again</button></div>`
         : '<p class="muted">Waiting for the host to start another round…</p>'}
     </div>`;
 }
@@ -1028,27 +1040,27 @@ function overHtml(v) {
 /* ---------------- player action bar ---------------- */
 
 function reactRow() {
-  return `<div class="react-row">${REACTIONS.map((e) => `<button type="button" data-act="react" data-v="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>`;
+  return `<div class="react-row">${REACTIONS.map((e) => `<button type="button" data-act="react" data-v="${e}" aria-label="React: ${e}">${sticker(e)}</button>`).join('')}</div>`;
 }
 
 function shoutBtn(disabled) {
-  return `<button class="buzzer shout ${disabled ? '' : 'ready'}" ${disabled ? 'disabled' : 'data-buzz'} aria-label="I know the link">🔗 LINK IT!<small>${disabled ? 'Paused' : 'I know the link'}</small></button>`;
+  return `<button class="buzzer shout ${disabled ? '' : 'ready'}" ${disabled ? 'disabled' : 'data-buzz'} aria-label="I know the link">${icon('link')} LINK IT!<small>${disabled ? 'Paused' : 'I know the link'}</small></button>`;
 }
 
 function lockArea(v, my) {
   if (v.qIdx >= CLUE_STAGE) {
     return my.lockedIn
-      ? `<div class="lock-status">🏳️ You're stumped — waiting for the others <button class="btn btn-sm" data-act="unlock">Undo</button></div>`
-      : `<button class="btn btn-ghost" data-act="stumped">🏳️ I'm stumped — move on</button>`;
+      ? `<div class="lock-status">${icon('flag')} You're stumped — waiting for the others <button class="btn btn-sm" data-act="unlock">Undo</button></div>`
+      : `<button class="btn btn-ghost" data-act="stumped">${icon('flag')} I'm stumped — move on</button>`;
   }
   if (my.lockedIn) {
     const a = myAnswer(v.qIdx);
-    return `<div class="lock-status">🔒 Locked in: <b>${a ? esc(a) : '🤷 no answer'}</b> <button class="btn btn-sm" data-act="unlock">✏️ Change</button></div>`;
+    return `<div class="lock-status">${icon('lock')} Locked in: <b>${a ? esc(a) : '<i>no answer</i>'}</b> <button class="btn btn-sm" data-act="unlock">${icon('pencil')} Change</button></div>`;
   }
   return `
     <form class="lock-form" data-form="lock" autocomplete="off">
       <input id="q-input" class="input" name="text" maxlength="60" placeholder="Answer ${v.qIdx + 1}…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Your answer to question ${v.qIdx + 1}" />
-      <button class="btn btn-sun" type="submit">🔒 Lock in</button>
+      <button class="btn btn-sun" type="submit">${icon('lock')} Lock in</button>
     </form>`;
 }
 
@@ -1063,8 +1075,8 @@ function actionHtml(v) {
     case 'intro':
       return inner(`<button class="buzzer shout" disabled>GET READY<small>Card ${v.cardNo}</small></button>`);
     case 'play':
-      if (my.out) return inner(`<div class="action-note">❌ Wrong link — you're out until the next card.</div>${reactRow()}`);
-      if (v.clueIntro) return inner(`<button class="buzzer shout" disabled>🔎 CLUE INCOMING<small>Get ready…</small></button>`);
+      if (my.out) return inner(`<div class="action-note">${icon('x-circle')} Wrong link — you're out until the next card.</div>${reactRow()}`);
+      if (v.clueIntro) return inner(`<button class="buzzer shout" disabled>${icon('search')} CLUE INCOMING<small>Get ready…</small></button>`);
       return inner(`${lockArea(v, my)}${shoutBtn(v.paused)}`);
     case 'buzzed':
       if (v.buzz?.pid === my.id) {
@@ -1078,9 +1090,9 @@ function actionHtml(v) {
               </div>
             </form>`);
         }
-        return inner(`<div class="action-note" style="font-size:1.3rem;color:var(--sun)">🎤 Say the link out loud — the host will judge!</div>`);
+        return inner(`<div class="action-note" style="font-size:1.3rem;color:var(--sun)">${icon('mic')} Say the link out loud — the host will judge!</div>`);
       }
-      return inner(`<div class="action-note">🔗 ${esc(playerById(v.buzz?.pid)?.name || 'Someone')} is guessing the link…</div>${reactRow()}`);
+      return inner(`<div class="action-note">${icon('link')} ${esc(playerById(v.buzz?.pid)?.name || 'Someone')} is guessing the link…</div>${reactRow()}`);
     case 'verdict':
       return inner(reactRow());
     case 'reveal': {
@@ -1089,8 +1101,8 @@ function actionHtml(v) {
       const votes = v.card?.custom ? '' : `
         <div class="vote-row">
           <span class="action-note">Rate this card:</span>
-          <button class="vbtn up ${vote === 1 ? 'on' : ''}" data-act="vote" data-v="1" aria-label="Good card" aria-pressed="${vote === 1}">👍</button>
-          <button class="vbtn down ${vote === -1 ? 'on' : ''}" data-act="vote" data-v="-1" aria-label="Bad card" aria-pressed="${vote === -1}">👎</button>
+          <button class="vbtn up ${vote === 1 ? 'on' : ''}" data-act="vote" data-v="1" aria-label="Good card" aria-pressed="${vote === 1}">${icon('thumb-up')}</button>
+          <button class="vbtn down ${vote === -1 ? 'on' : ''}" data-act="vote" data-v="-1" aria-label="Bad card" aria-pressed="${vote === -1}">${icon('thumb-down')}</button>
         </div>`;
       return inner(`${votes}${reactRow()}`);
     }
@@ -1105,21 +1117,21 @@ function hostbarHtml(v) {
   const s = S.game.s;
   const b = (actName, label, cls = 'btn-ink') => `<button class="btn btn-sm ${cls}" data-act="${actName}">${label}</button>`;
   const peek = (s.settings.judging === 'host' || !s.settings.hostPlays) && s.card && v.phase !== 'reveal'
-    ? `<span class="peek" data-act="peek" title="Tap to peek">👁 <span class="ans">${esc(s.card.link)}</span></span>` : '';
+    ? `<span class="peek" data-act="peek" title="Tap to peek">${icon('eye')} <span class="ans">${esc(s.card.link)}</span></span>` : '';
   const label = '<span class="hb-label">Host</span>';
-  const next = v.qIdx >= CLUE_STAGE ? '⏭ Reveal link' : v.qIdx === 3 ? '⏭ Final clue' : '⏭ Next question';
+  const next = `${icon('next')} ${v.qIdx >= CLUE_STAGE ? 'Reveal link' : v.qIdx === 3 ? 'Final clue' : 'Next question'}`;
   switch (v.phase) {
     case 'intro':
-      return `${label}${b('pause', v.paused ? '▶ Resume' : '⏸ Pause')}${b('skip', '⏭ Start')}${b('end', '🏁 End')}`;
+      return `${label}${b('pause', v.paused ? `${icon('play')} Resume` : `${icon('pause')} Pause`)}${b('skip', `${icon('next')} Start`)}${b('end', `${icon('finish')} End`)}`;
     case 'play':
-      return `${label}${b('pause', v.paused ? '▶ Resume' : '⏸ Pause')}${b('skip', next)}${b('skipcard', '🙈 Reveal')}${b('end', '🏁 End')}${peek}`;
+      return `${label}${b('pause', v.paused ? `${icon('play')} Resume` : `${icon('pause')} Pause`)}${b('skip', next)}${b('skipcard', `${icon('eye')} Reveal`)}${b('end', `${icon('finish')} End`)}${peek}`;
     case 'buzzed':
-      if (s.settings.judging === 'host') return `${label}${b('judge-yes', '✅ Correct', 'btn-lime')}${b('judge-no', '❌ Wrong', 'btn-pink')}${peek}`;
-      return `${label}<span class="muted small">Waiting for their guess…</span>${b('skipcard', '🙈 Reveal')}${peek}`;
+      if (s.settings.judging === 'host') return `${label}${b('judge-yes', `${icon('check-circle')} Correct`, 'btn-lime')}${b('judge-no', `${icon('x-circle')} Wrong`, 'btn-pink')}${peek}`;
+      return `${label}<span class="muted small">Waiting for their guess…</span>${b('skipcard', `${icon('eye')} Reveal`)}${peek}`;
     case 'verdict':
-      return `${label}${b('overturn', v.verdict?.correct ? '↩ Actually, that\'s wrong' : '↩ Actually, accept it', v.verdict?.correct ? 'btn-pink' : 'btn-lime')}${b('skip', '⏭ Continue')}${peek}`;
+      return `${label}${b('overturn', `${icon('undo')} ${v.verdict?.correct ? 'Actually, that\'s wrong' : 'Actually, accept it'}`, v.verdict?.correct ? 'btn-pink' : 'btn-lime')}${b('skip', `${icon('next')} Continue`)}${peek}`;
     case 'reveal':
-      return `${label}${b('skip', 'Next card ▶', 'btn-sun')}${b('pause', v.paused ? '▶ Resume' : '⏸ Hold')}${b('end', '🏁 End')}`;
+      return `${label}${b('skip', `Next card ${icon('play')}`, 'btn-sun')}${b('pause', v.paused ? `${icon('play')} Resume` : `${icon('pause')} Hold`)}${b('end', `${icon('finish')} End`)}`;
     default:
       return '';
   }

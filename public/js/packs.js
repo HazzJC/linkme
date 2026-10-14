@@ -1,6 +1,7 @@
 // Custom card packs — stored locally, shareable as JSON files.
 import { store, uid } from './store.js';
 import { CUSTOM_COLOR, autoHint } from './cards.js';
+import { PACK_ICONS } from './icons.js';
 
 export const PACK_FORMAT = 'linkme-pack';
 
@@ -14,7 +15,7 @@ export function savePacks(packs) {
 }
 
 export function newPack(name = 'My pack') {
-  return { id: uid(8), name, emoji: '✨', cards: [], updated: Date.now() };
+  return { id: uid(8), name, icon: 'sparkle', cards: [], updated: Date.now() };
 }
 
 const str = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -53,12 +54,12 @@ export function parsePack(input) {
     try { data = JSON.parse(input); } catch { return { error: 'That isn\'t valid JSON.' }; }
   }
   let name = 'Imported pack';
-  let emoji = '📦';
+  let icon = 'sparkle';
   let rawCards = null;
   if (Array.isArray(data)) rawCards = data;
   else if (data && typeof data === 'object') {
     name = str(data.name, 40) || name;
-    emoji = str(data.emoji, 8) || emoji;
+    if (PACK_ICONS.includes(data.icon)) icon = data.icon;
     rawCards = data.cards;
   }
   if (!Array.isArray(rawCards)) return { error: 'No "cards" array found.' };
@@ -79,7 +80,7 @@ export function parsePack(input) {
     else cards.push(c);
   }
   if (!cards.length) return { error: 'No valid cards found (each needs a link and 4 question/answer clues).' };
-  return { pack: { id: uid(8), name, emoji, cards, updated: Date.now() }, skipped };
+  return { pack: { id: uid(8), name, icon, cards, updated: Date.now() }, skipped };
 }
 
 export function exportPack(pack) {
@@ -87,7 +88,7 @@ export function exportPack(pack) {
     format: PACK_FORMAT,
     version: 1,
     name: pack.name,
-    emoji: pack.emoji,
+    icon: pack.icon || 'sparkle',
     cards: pack.cards.map((c) => ({ link: c.link, ...(c.hint ? { hint: c.hint } : {}), alts: c.alts, clues: c.clues })),
   };
 }
@@ -96,7 +97,7 @@ export const TEMPLATE = {
   format: PACK_FORMAT,
   version: 1,
   name: 'Example pack',
-  emoji: '🎉',
+  icon: 'star',
   cards: [
     {
       link: 'Things that are yellow',
@@ -123,7 +124,7 @@ export function packCards(packIds) {
         custom: true,
         cat: 'custom',
         catName: p.name,
-        catEmoji: p.emoji || '✨',
+        catIcon: PACK_ICONS.includes(p.icon) ? p.icon : 'sparkle',
         catColor: CUSTOM_COLOR,
         link: c.link,
         hint: c.hint || autoHint(c.link),

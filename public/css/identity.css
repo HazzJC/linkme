@@ -19,20 +19,47 @@
 
 /* ---------- Brand wordmark ---------- */
 .brand {
-  display: flex; align-items: center; justify-content: center; gap: .05em; margin: 0;
-  font-size: clamp(3.2rem, 14vw, 6.4rem); font-weight: 800; letter-spacing: -.04em; line-height: .9; user-select: none;
+  position: relative; display: flex; align-items: center; justify-content: center; gap: .04em; margin: 0; padding: 0 .1em .18em;
+  font-size: clamp(3.2rem, 14vw, 6.4rem); font-weight: 800; letter-spacing: -.035em; line-height: .9; user-select: none;
 }
-.brand .bw { display: inline-flex; color: var(--paper); text-shadow: .045em .045em 0 var(--pink), .09em .09em 0 var(--ink); }
-.brand .bw2 { color: var(--sun); text-shadow: .045em .045em 0 var(--violet), .09em .09em 0 var(--ink); }
+/* Ink outline + stacked extrude, so the letters read as chunky stickers on any background. */
+.brand .bw {
+  position: relative; z-index: 1; display: inline-flex; color: var(--paper);
+  -webkit-text-stroke: .075em var(--ink); paint-order: stroke fill;
+  text-shadow: .018em .022em 0 var(--pink), .036em .044em 0 var(--pink), .054em .066em 0 var(--pink),
+    .07em .09em 0 var(--ink), .085em .105em 0 var(--ink), .1em .16em .1em rgba(10, 4, 26, .45);
+}
+.brand .bw2 {
+  color: var(--sun);
+  text-shadow: .018em .022em 0 var(--violet), .036em .044em 0 var(--violet), .054em .066em 0 var(--violet),
+    .07em .09em 0 var(--ink), .085em .105em 0 var(--ink), .1em .16em .1em rgba(10, 4, 26, .45);
+}
 .brand .bw span { display: inline-block; animation: brand-in .6s var(--ease-bounce) both; animation-delay: calc(var(--i) * 60ms); }
+.brand .bw span:nth-child(even) { transform: translateY(.03em) rotate(2deg); }
+.brand .bw span:nth-child(odd) { transform: rotate(-2deg); }
 .brand .bw span:hover { animation: brand-wobble .5s ease; }
-.brand .bchain { width: .9em; display: inline-block; margin: 0 .02em; animation: chain-swing 3s ease-in-out infinite; transform-origin: 50% 30%; filter: drop-shadow(.04em .05em 0 var(--ink)); }
+.brand .bchain {
+  position: relative; z-index: 2; width: 1.05em; display: inline-block; margin: 0 -.04em; align-self: center;
+  animation: chain-swing 3.2s ease-in-out infinite; transform-origin: 50% 40%; filter: drop-shadow(.035em .05em 0 rgba(10, 4, 26, .55));
+}
 .brand .bchain svg { width: 100%; display: block; overflow: visible; }
-.brand.sm { font-size: 1.45rem; letter-spacing: -.03em; }
+.brand .bswoosh { position: absolute; z-index: 0; left: 12%; right: 10%; bottom: -.02em; width: 78%; height: .26em; overflow: visible; animation: swoosh-in .7s .45s var(--ease-bounce) both; transform-origin: left center; }
+.brand .bspark { position: absolute; z-index: 3; width: .26em; height: .26em; color: var(--sun); animation: twinkle 2.4s ease-in-out infinite; }
+.brand .bspark svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.brand .bspark.k1 { left: -.12em; top: -.1em; }
+.brand .bspark.k2 { right: -.06em; top: -.2em; width: .2em; height: .2em; color: var(--teal); animation-delay: -.8s; }
+.brand .bspark.k3 { right: .9em; bottom: -.06em; width: .16em; height: .16em; color: var(--pink); animation-delay: -1.6s; }
+.brand.sm { font-size: 1.45rem; letter-spacing: -.02em; padding: 0; }
+.brand.sm .bw { -webkit-text-stroke-width: .09em; text-shadow: .05em .06em 0 var(--pink), .09em .11em 0 var(--ink); }
+.brand.sm .bw2 { text-shadow: .05em .06em 0 var(--violet), .09em .11em 0 var(--ink); }
+.brand.sm .bw span { transform: none; }
 .brand.sm .bw span, .brand.sm .bchain { animation: none; }
-@keyframes brand-in { from { transform: translateY(-70%) rotate(-12deg) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.brand.sm .bchain { width: 1.1em; transform: rotate(-6deg); }
+@keyframes brand-in { from { transform: translateY(-70%) rotate(-12deg) scale(.4); opacity: 0; } }
 @keyframes brand-wobble { 0%, 100% { transform: none; } 30% { transform: translateY(-12%) rotate(-8deg); } 60% { transform: translateY(4%) rotate(5deg); } }
-@keyframes chain-swing { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+@keyframes chain-swing { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg) translateY(-.03em); } }
+@keyframes swoosh-in { from { transform: scaleX(0); opacity: 0; } }
+@keyframes twinkle { 0%, 100% { transform: scale(.55) rotate(0deg); opacity: .5; } 50% { transform: scale(1.1) rotate(45deg); opacity: 1; } }
 
 /* ---------- Characters ---------- */
 .chr { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -237,7 +264,7 @@ body.tv .cs-host .linky-body { width: clamp(90px, 8vw, 150px); }
 .clue.hidden { transition: opacity .3s; }
 
 /* Scoreboard: the leader wears a crown; winning a letter wobbles your row. */
-.pl.leader .cav::after { content: '👑'; position: absolute; top: -13px; left: 50%; transform: translateX(-50%) rotate(-12deg); font-size: .95rem; filter: drop-shadow(1px 1px 0 var(--ink)); animation: chr-float 1.4s ease-in-out infinite; }
+.pl.leader .cav::after { position: absolute; top: -12px; left: 50%; transform: translateX(-50%) rotate(-12deg); animation: chr-float 1.4s ease-in-out infinite; }
 .pl.gain { animation: pl-gain .8s var(--ease-bounce) both; }
 @keyframes pl-gain { 0% { transform: scale(1); } 30% { transform: scale(1.08) rotate(-2deg); background: rgba(255, 201, 60, .3); } 60% { transform: scale(.98) rotate(1.5deg); } 100% { transform: none; } }
 
@@ -256,4 +283,42 @@ body.tv .cs-host .linky-body { width: clamp(90px, 8vw, 150px); }
 
 @media (prefers-reduced-motion: reduce) {
   .clue.fresh-q, .stage.enter > *, .sheet tbody tr, .sheet thead th[style], .podium .step .cav { animation: none !important; }
+}
+
+/* ==========================================================================
+   Icon system (see js/icons.js)
+   ========================================================================== */
+.ic { width: 1.2em; height: 1.2em; display: inline-block; vertical-align: -.24em; flex: none; overflow: visible; }
+.ic .f { fill: currentColor; fill-opacity: .22; }
+.btn .ic { width: 1.25em; height: 1.25em; }
+.icon-btn .ic { width: 22px; height: 22px; }
+.stk { width: 1.7em; height: 1.7em; display: inline-block; vertical-align: middle; overflow: visible; filter: drop-shadow(2px 2px 0 rgba(22, 13, 46, .35)); }
+.react-row button { display: grid; place-items: center; }
+.react-row button .stk { width: 28px; height: 28px; filter: none; }
+.react-row button:hover .stk { transform: scale(1.15) rotate(-6deg); transition: transform .15s; }
+.float-emoji .stk, .float-emoji .ic { width: 52px; height: 52px; }
+.float-emoji .ic { color: var(--sun); filter: drop-shadow(2px 2px 0 var(--ink)); }
+body.tv .float-emoji .stk, body.tv .float-emoji .ic { width: 84px; height: 84px; }
+.vote-row .vbtn { display: grid; place-items: center; color: var(--ink); }
+.vote-row .vbtn .ic { width: 28px; height: 28px; }
+.banner .av .ic { width: 1.6em; height: 1.6em; }
+.cat-badge .ic, .chip .ic { width: 1.15em; height: 1.15em; }
+.code-chip .ic { width: 1.1em; height: 1.1em; }
+.pl .typing { color: var(--sun); }
+.pl .typing .ic { width: 16px; height: 16px; }
+.lock-count .ic, .rate-chip .ic { width: 1em; height: 1em; }
+.env-seal .ic { width: 26px; height: 26px; color: #fff; }
+.kick .ic { width: 12px; height: 12px; }
+.modal .close .ic { width: 18px; height: 18px; }
+.mine .ic { width: 1em; height: 1em; }
+.pack-ic-pick { display: flex; flex-wrap: wrap; gap: .35rem; }
+.pack-ic-pick button { width: 40px; height: 40px; border-radius: 10px; border: 2px solid transparent; background: rgba(22, 13, 46, .06); color: var(--ink); display: grid; place-items: center; }
+.pack-ic-pick button.on { border-color: var(--ink); background: var(--sun); box-shadow: 2px 2px 0 var(--ink); }
+.pack-ic-pick .ic { width: 22px; height: 22px; }
+.pack-item .em .ic { width: 28px; height: 28px; color: var(--sun); }
+
+/* Crown for the scoreboard leader (an SVG, not an emoji). */
+.pl.leader .cav::after {
+  content: ''; width: 18px; height: 16px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M2.5 7.2l4.6 4.4 4.9-8 4.9 8 4.6-4.4-1.8 11.3H4.3z' fill='%23ffd166' stroke='%23160d2e' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='3.5' r='1.6' fill='%23ff4f8b'/%3E%3C/svg%3E") no-repeat center / contain;
 }

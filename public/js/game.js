@@ -47,8 +47,7 @@ function cleanName(n) {
 }
 
 function cleanAvatar(a) {
-  const s = String(a || '').slice(0, 8);
-  return s || '🙂';
+  return String(a || '').slice(0, 8);
 }
 
 function cleanChar(c) {
@@ -588,7 +587,7 @@ export class Game {
         id: c.id,
         custom: !!c.custom,
         catName: c.catName,
-        catEmoji: c.catEmoji,
+        catIcon: c.catIcon,
         catColor: c.catColor,
         questions: c.clues.map((cl, i) => (all || i <= s.qIdx ? cl.q : null)),
         answers: all ? c.clues.map((cl) => cl.a) : null,

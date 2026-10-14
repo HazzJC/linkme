@@ -266,12 +266,10 @@ textarea.input { min-height: 90px; resize: vertical; font-size: .95rem; line-hei
 .pl.off { opacity: .45; }
 .pl.out { opacity: .55; }
 .pl.out .av { filter: grayscale(1); }
-.pl.out::after { content: '❌'; position: absolute; left: 30px; top: -6px; font-size: .85rem; }
 .pl.lockedin { border-color: var(--teal); background: rgba(25,211,197,.14); }
-.pl.lockedin::after { content: '🔒'; position: absolute; left: 30px; top: -6px; font-size: .85rem; animation: letter-pop .5s cubic-bezier(.2, 1.8, .4, 1); }
+
 .pl.buzzing { background: var(--pink); border-color: var(--ink); transform: scale(1.04); box-shadow: var(--shadow-sm); }
 .pl.buzzing .sc { color: #fff; }
-.pl.leader .av::after { content: '👑'; position: absolute; top: -12px; left: 12px; font-size: .95rem; transform: rotate(-15deg); }
 .pl .av { position: relative; }
 .pl .tag { font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 
@@ -686,7 +684,7 @@ body.tv .countdown-banner { font-size: clamp(1.2rem, 2.2vw, 2.6rem); }
 .sheet tbody th { white-space: nowrap; font-weight: 800; text-align: left; }
 .sheet tbody th .av { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--pc); border: 2px solid var(--ink); margin-right: .45rem; vertical-align: middle; }
 .sheet td.ok { background: #d4ffe5; font-weight: 700; }
-.sheet td.ok::after { content: ' ✓'; color: #0a8f45; font-weight: 800; }
+.sheet td.ok::after { content: ''; display: inline-block; width: .85em; height: .85em; margin-left: .3em; vertical-align: -.08em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.8 12.6l4.6 4.6L19.2 7.4' fill='none' stroke='%230a8f45' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain; }
 .sheet td.no { background: #ffe1e1; }
 .sheet td.blank { color: #b0a58f; text-align: center; }
 .sheet td.tot { font-family: var(--mono); font-weight: 700; text-align: center; }

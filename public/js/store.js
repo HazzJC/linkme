@@ -41,12 +41,6 @@ export function uid(len = 12) {
   return Array.from(bytes, (b) => abc[b % abc.length]).join('');
 }
 
-export const AVATARS = [
-  '🦊', '🐸', '🐙', '🦄', '🐼', '🐯', '🦖', '👽', '🤖', '🐧',
-  '🦉', '🐝', '🍕', '🌵', '👾', '🐵', '🦩', '🐳', '🍩', '🎃',
-  '🐨', '🦁', '🐲', '🍄', '🧀', '🥑', '🦦', '🐌', '🦀', '🧙',
-];
-
 // 16 player colours — one per seat.
 export const COLORS = [
   '#ff4f8b', '#ffc93c', '#19d3c5', '#8f6bff', '#b5f23d', '#ff8a3d', '#4cc3ff', '#ff6bd6',
@@ -62,7 +56,6 @@ export function getProfile() {
     p = {
       id: uid(10),
       name: '',
-      avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
     };
   }
   if (!p.char || !CHAR_IDS.includes(p.char)) p.char = CHAR_IDS[Math.floor(Math.random() * CHAR_IDS.length)];

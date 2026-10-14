@@ -1,5 +1,7 @@
 // DOM helpers: escaping, toasts, modals, confetti, QR codes, floating emoji.
 
+import { icon } from './icons.js';
+
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -27,7 +29,7 @@ export function modal(html, { onClose, className = '' } = {}) {
   const root = document.getElementById('modal-root');
   const back = document.createElement('div');
   back.className = 'modal-back';
-  back.innerHTML = `<div class="modal panel ${className}" role="dialog" aria-modal="true"><button class="close" data-close aria-label="Close">✕</button>${html}</div>`;
+  back.innerHTML = `<div class="modal panel ${className}" role="dialog" aria-modal="true"><button class="close" data-close aria-label="Close">${icon('close')}</button>${html}</div>`;
   const close = () => {
     back.remove();
     document.removeEventListener('keydown', onKey);
@@ -82,14 +84,15 @@ export function qrSvg(text) {
   return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
 }
 
-export function floatEmoji(emoji, label = '') {
+// `art` is trusted markup (an icon or sticker SVG); the label is escaped.
+export function floatEmoji(art, label = '') {
   const root = document.getElementById('reactions');
   if (!root || root.childElementCount > 40) return;
   const el = document.createElement('div');
   el.className = 'float-emoji';
   el.style.left = `${8 + Math.random() * 84}%`;
   el.style.setProperty('--dx', `${(Math.random() - 0.5) * 120}px`);
-  el.innerHTML = `${esc(emoji)}${label ? `<small>${esc(label)}</small>` : ''}`;
+  el.innerHTML = `${art}${label ? `<small>${esc(label)}</small>` : ''}`;
   root.appendChild(el);
   setTimeout(() => el.remove(), 2700);
 }
