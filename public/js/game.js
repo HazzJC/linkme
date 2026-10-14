@@ -10,6 +10,7 @@
 // countdown to the next question.
 import { isCorrect } from './judge.js';
 import { LETTERS, MAX_PLAYERS, COLORS } from './store.js';
+import { CHAR_IDS } from './characters.js';
 
 export const SPEEDS = {
   relaxed: { label: 'Relaxed', question: 60000, clue: 40000, answer: 25000 },
@@ -49,6 +50,12 @@ function cleanAvatar(a) {
   return s || '🙂';
 }
 
+function cleanChar(c) {
+  return CHAR_IDS.includes(c) ? c : CHAR_IDS[0];
+}
+
+const TYPING_MS = 3500;
+
 function cleanText(t) {
   return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 }
@@ -59,6 +66,8 @@ export class Game {
     this.buildDeck = buildDeck;
     this.host = host;
     this.timer = null;
+    this.typingAt = {}; // pid -> last draft time (host-only, not persisted)
+    this.typingTimers = {};
     this.s = {
       code,
       phase: 'lobby',
@@ -198,13 +207,14 @@ export class Game {
     if (pl) {
       pl.name = cleanName(p.name);
       pl.avatar = cleanAvatar(p.avatar);
+      pl.char = cleanChar(p.char);
       pl.connected = true;
       return 'ok';
     }
     if (s.order.length >= MAX_PLAYERS) return 'full';
     const used = new Set(s.order.map((id) => s.players[id].color));
     const color = COLORS.find((c) => !used.has(c)) || COLORS[s.order.length % COLORS.length];
-    pl = { id: p.id, name: cleanName(p.name), avatar: cleanAvatar(p.avatar), color, score: 0, letters: 0, connected: true };
+    pl = { id: p.id, name: cleanName(p.name), avatar: cleanAvatar(p.avatar), char: cleanChar(p.char), color, score: 0, letters: 0, connected: true };
     s.players[p.id] = pl;
     s.order.push(p.id);
     return 'ok';
@@ -367,6 +377,21 @@ export class Game {
     const s = this.s;
     if (s.phase === 'lobby' || q !== s.qIdx || q >= CLUE_STAGE || s.locks[pid] || !s.players[pid]) return;
     this.writeAnswer(pid, q, text);
+    this.markTyping(pid);
+  }
+
+  // Typing indicator: the first draft after a pause broadcasts "typing", and a
+  // timer clears it again once drafts stop arriving.
+  markTyping(pid) {
+    const was = this.isTyping(pid);
+    this.typingAt[pid] = Date.now();
+    clearTimeout(this.typingTimers[pid]);
+    this.typingTimers[pid] = setTimeout(() => { if (this.s.phase !== 'lobby') this.emit(); }, TYPING_MS + 50);
+    if (!was) this.emit();
+  }
+
+  isTyping(pid) {
+    return Date.now() - (this.typingAt[pid] || 0) < TYPING_MS && !this.s.locks[pid];
   }
 
   writeAnswer(pid, q, text) {
@@ -580,9 +605,10 @@ export class Game {
       players: s.order.map((id) => {
         const p = s.players[id];
         return {
-          id, name: p.name, avatar: p.avatar, color: p.color, score: p.score, letters: p.letters, connected: p.connected,
+          id, name: p.name, avatar: p.avatar, char: p.char || CHAR_IDS[0], color: p.color, score: p.score, letters: p.letters, connected: p.connected,
           out: s.out.includes(id),
           lockedIn: !!s.locks[id],
+          typing: s.phase === 'play' && this.isTyping(id),
         };
       }),
       lockCount: elig.filter((id) => s.locks[id]).length,

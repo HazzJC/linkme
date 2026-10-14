@@ -5,6 +5,8 @@
   "description": "LinkMe — a Linkee-inspired party quiz for up to 16 players, hosted on Cloudflare Pages.",
   "scripts": {
     "dev": "node dev-server.mjs",
-    "deploy": "npx wrangler@4 pages deploy public --project-name linkme --branch main"
+    "deploy": "npx wrangler@4 pages deploy public --project-name linkme --branch main",
+    "test": "node --test tests/engine.test.mjs",
+    "check": "node scripts/validate-deck.mjs"
   }
 }

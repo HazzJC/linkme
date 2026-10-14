@@ -1,4 +1,4 @@
-import { store, getProfile, saveProfile, voterId, AVATARS, LETTERS, MAX_PLAYERS, shuffle } from './store.js';
+import { store, getProfile, saveProfile, voterId, LETTERS, MAX_PLAYERS, shuffle } from './store.js';
 import { HostNet, ClientNet, newRoomCode, normalizeCode } from './net.js';
 import { Game, defaultSettings, SPEEDS, CLUE_STAGE } from './game.js';
 import { CATEGORIES, CARDS, catInfo, countByCat, autoHint } from './cards.js';
@@ -7,6 +7,8 @@ import { sfx, unlockAudio, isMuted, setMuted } from './sfx.js';
 import { esc, patch, toast, modal, confirmModal, copyText, qrSvg, floatEmoji, confetti } from './ui.js';
 import { renderPacks } from './packs-ui.js';
 import { renderRankings, fetchRankings } from './rankings-ui.js';
+import { CHARACTERS, charSvg, charFor } from './characters.js';
+import { linkyHtml, quip } from './mascot.js';
 
 const app = document.getElementById('app');
 const REACTIONS = ['😂', '🔥', '🤯', '😭', '👏', '🤔', '💀', '❤️'];
@@ -29,17 +31,51 @@ const S = {
   lastReact: {},
   myLastReact: 0,
   lastTick: null,
+  seenSlots: new Set(),
   drafts: {}, // `${room}:${card}:${question}` -> my written answer
   draftT: null,
 };
 
 /* ================================================================ helpers */
 
+const CHAIN_SVG = `<svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-35 32 32)">
+  <rect x="6" y="20" width="32" height="24" rx="12" fill="none" stroke="#160d2e" stroke-width="10"/><rect x="6" y="20" width="32" height="24" rx="12" fill="none" stroke="#ff4f8b" stroke-width="5"/>
+  <rect x="26" y="20" width="32" height="24" rx="12" fill="none" stroke="#160d2e" stroke-width="10"/><rect x="26" y="20" width="32" height="24" rx="12" fill="none" stroke="#ffc93c" stroke-width="5"/>
+  <path d="M38 22v6" stroke="#160d2e" stroke-width="10"/><path d="M38 21v8" stroke="#ff4f8b" stroke-width="5"/></g></svg>`;
+
 function logoHtml(small = false) {
-  const tiles = [['L', '#ff4f8b', -6], ['I', '#ffc93c', 4], ['N', '#19d3c5', -3], ['K', '#8f6bff', 5]];
-  const tiles2 = [['M', '#b5f23d', -4], ['E', '#ff8a3d', 6]];
-  const t = (arr, off) => arr.map(([ch, c, r], i) => `<span class="t" style="--c:${c};--rot:${r}deg;--i:${i + off}">${ch}</span>`).join('');
-  return `<h1 class="logo ${small ? 'sm' : ''}" aria-label="LinkMe">${t(tiles, 0)}<span class="chain">🔗</span>${t(tiles2, 5)}</h1>`;
+  const word = (w, off) => [...w].map((ch, i) => `<span style="--i:${i + off}">${ch}</span>`).join('');
+  return `<h1 class="brand ${small ? 'sm' : ''}" aria-label="LinkMe"><span class="bw">${word('Link', 0)}</span><span class="bchain">${CHAIN_SVG}</span><span class="bw bw2">${word('Me', 5)}</span></h1>`;
+}
+
+// One character avatar. `p` is a player (or profile) with a `char` id.
+function charHtml(p, mood = 'idle', size = '') {
+  return `<span class="cav ${size}" style="--pc:${p?.color || charFor(p?.char).colour}">${charSvg(p?.char, mood, { seed: p?.id || p?.name || '' })}</span>`;
+}
+
+// How a player's character should look right now, derived from public state.
+function moodFor(p, v = S.view) {
+  if (!p || !v) return 'idle';
+  if (!p.connected) return 'out';
+  const r = v.result;
+  if (v.phase === 'over') {
+    const top = [...v.players].sort((a, b) => b.letters - a.letters || b.score - a.score)[0];
+    return top?.id === p.id ? 'winner' : 'idle';
+  }
+  if (v.phase === 'reveal') {
+    if (r?.winner === p.id) return 'winner';
+    const row = r?.sheet?.find((x) => x.pid === p.id);
+    const n = row ? row.correct.filter(Boolean).length : 0;
+    return n >= 3 ? 'happy' : p.out ? 'out' : 'idle';
+  }
+  if (v.phase === 'verdict' && v.verdict?.pid === p.id) return v.verdict.correct ? 'happy' : 'wrong';
+  if (v.phase === 'buzzed' && v.buzz?.pid === p.id) return 'shout';
+  if (p.out) return 'out';
+  if (v.phase === 'play') {
+    if (p.lockedIn) return 'locked';
+    if (p.typing) return 'thinking';
+  }
+  return 'idle';
 }
 
 function lettersHtml(n, pop = false) {
@@ -79,15 +115,32 @@ function overlay(msg) {
   el.innerHTML = `<div class="panel center" style="max-width:360px"><div class="spinner"></div><b>${esc(msg)}</b></div>`;
 }
 
+function charPickHtml(justPicked = false) {
+  const p = S.profile;
+  const c = charFor(p.char);
+  return `
+    <div class="char-hero">
+      ${charHtml({ char: c.id, id: 'me-preview' }, justPicked ? 'happy' : 'wave', 'xl')}
+      <div>
+        <div class="ch-name">${esc(c.name)}</div>
+        <div class="ch-tag">${esc(c.tagline)}</div>
+        <div class="ch-catch">“${esc(c.catchphrase)}”</div>
+      </div>
+    </div>
+    <div class="char-grid" role="radiogroup" aria-label="Choose your character">
+      ${CHARACTERS.map((ch) => `<button type="button" role="radio" aria-checked="${ch.id === c.id}" aria-label="${esc(ch.name)}" class="${ch.id === c.id ? 'on' : ''}" style="--c:${ch.colour}" data-act="char" data-v="${ch.id}">
+        <span class="cav" style="--pc:${ch.colour}">${charSvg(ch.id, 'idle', { seed: 'pick', title: false })}</span>${esc(ch.name.split(' ').pop())}</button>`).join('')}
+    </div>`;
+}
+
 function profileHtml() {
   const p = S.profile;
   return `
     <div class="panel">
       <label class="label" for="nm">Your name</label>
       <input id="nm" class="input" data-field="name" maxlength="16" autocomplete="nickname" placeholder="e.g. Quiz Wizard" value="${esc(p.name)}" />
-      <div class="avatar-pick" role="radiogroup" aria-label="Choose an avatar">
-        ${AVATARS.map((a) => `<button type="button" role="radio" aria-checked="${a === p.avatar}" class="${a === p.avatar ? 'on' : ''}" data-act="avatar" data-v="${a}">${a}</button>`).join('')}
-      </div>
+      <span class="label" style="margin-top:1rem">Pick your character</span>
+      <div id="char-pick">${charPickHtml()}</div>
     </div>`;
 }
 
@@ -110,6 +163,7 @@ function renderHome() {
       <div class="hero">
         ${logoHtml()}
         <p class="tagline">Four clues. <b>One link.</b> Up to 16 friends.</p>
+        ${linkyHtml('excited', quip('home', Date.now() / 60000))}
       </div>
       ${profileHtml()}
       <div class="home-actions">
@@ -135,6 +189,7 @@ function renderJoin(code) {
       <div class="hero">
         ${logoHtml()}
         <p class="tagline">You've been invited to <b>${esc(code)}</b></p>
+        ${linkyHtml('excited', 'Pick a name and a character, then hop in!')}
       </div>
       ${profileHtml()}
       <button class="btn btn-big btn-pink btn-block" data-act="join" data-code="${esc(code)}">Join ${esc(code)} →</button>
@@ -244,7 +299,7 @@ function deckSize(settings) {
 }
 
 function hostProfile() {
-  return { id: S.profile.id, name: S.profile.name, avatar: S.profile.avatar };
+  return { id: S.profile.id, name: S.profile.name, avatar: S.profile.avatar, char: S.profile.char };
 }
 
 function makeHostNet() {
@@ -332,7 +387,7 @@ function onHostMessage(rec, msg) {
   const g = S.game;
   if (!g) return;
   if (msg.t === 'join') {
-    const p = { id: String(msg.id || '').slice(0, 24), name: msg.name, avatar: msg.avatar };
+    const p = { id: String(msg.id || '').slice(0, 24), name: msg.name, avatar: msg.avatar, char: msg.char };
     if (!p.id || p.id === S.profile.id) { S.hostNet.sendTo(rec, { t: 'error', code: 'dupe' }); return; }
     const res = g.join(p);
     if (res === 'full') { S.hostNet.sendTo(rec, { t: 'error', code: 'full' }); return; }
@@ -380,7 +435,7 @@ function joinRoom(code) {
   setUrl(code);
   overlay(`Connecting to ${code}…`);
   S.client = new ClientNet({
-    onOpen: () => S.client.send({ t: 'join', id: S.profile.id, name: S.profile.name, avatar: S.profile.avatar }),
+    onOpen: () => S.client.send({ t: 'join', id: S.profile.id, name: S.profile.name, avatar: S.profile.avatar, char: S.profile.char }),
     onMessage: onClientMessage,
     onStatus: (st) => {
       S.net = st === 'online' ? 'online' : 'bad';
@@ -583,8 +638,9 @@ function boardHtml(v) {
   const top = sorted[0]?.score > 0 ? sorted[0].score : -1;
   const popFor = v.phase === 'reveal' ? v.result?.winner : null;
   return sorted.map((p) => `
-    <div class="pl ${p.id === S.profile.id ? 'me' : ''} ${p.connected ? '' : 'off'} ${p.out ? 'out' : ''} ${p.lockedIn && v.phase === 'play' ? 'lockedin' : ''} ${v.buzz?.pid === p.id || (v.phase === 'verdict' && v.verdict?.pid === p.id) ? 'buzzing' : ''} ${p.score === top ? 'leader' : ''}" style="--pc:${p.color}">
-      <span class="av">${esc(p.avatar)}</span>
+    <div class="pl ${p.id === S.profile.id ? 'me' : ''} ${p.connected ? '' : 'off'} ${p.out ? 'out' : ''} ${p.lockedIn && v.phase === 'play' ? 'lockedin' : ''} ${v.buzz?.pid === p.id || (v.phase === 'verdict' && v.verdict?.pid === p.id) ? 'buzzing' : ''}" style="--pc:${p.color}">
+      ${charHtml(p, moodFor(p, v))}
+      ${p.typing && !p.lockedIn ? '<span class="typing" title="Typing…">✍️</span>' : ''}
       <span class="meta">
         <span class="nm">${esc(p.name)}</span>
         ${lettersHtml(p.letters, popFor === p.id)}
@@ -613,13 +669,15 @@ function renderLobby(v) {
     </div>`);
 
   const slots = [];
+  const fresh = new Set(v.players.filter((p) => !S.seenSlots.has(p.id)).map((p) => p.id));
+  for (const p of v.players) S.seenSlots.add(p.id);
   for (let i = 0; i < MAX_PLAYERS; i++) {
     const p = v.players[i];
     if (!p) { slots.push(`<div class="slot"><span class="empty">${i + 1}</span></div>`); continue; }
     slots.push(`
-      <div class="slot filled ${p.connected ? '' : 'off'}" style="--pc:${p.color}">
+      <div class="slot filled ${fresh.has(p.id) ? 'new' : ''} ${p.connected ? '' : 'off'}" style="--pc:${p.color}">
         ${host && p.id !== v.hostId ? `<button class="kick" data-act="kick" data-pid="${esc(p.id)}" title="Remove ${esc(p.name)}">✕</button>` : ''}
-        <span class="av">${esc(p.avatar)}</span>
+        ${charHtml(p, fresh.has(p.id) ? 'wave' : p.connected ? 'idle' : 'out', 'md')}
         <span class="nm">${esc(p.name)}</span>
         ${p.id === v.hostId ? '<span class="host-tag">Host</span>' : ''}
         ${p.id === S.profile.id && p.id !== v.hostId ? '<span class="host-tag">You</span>' : ''}
@@ -627,12 +685,23 @@ function renderLobby(v) {
   }
   patch(document.getElementById('l-players'), `
     <div class="panel-dark">
-      <h2>Players <span class="muted">${v.players.length}/${MAX_PLAYERS}</span></h2>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:.6rem">
+        <h2 style="margin:0">Players <span class="muted">${v.players.length}/${MAX_PLAYERS}</span></h2>
+        ${lobbyLinky(v)}
+      </div>
       <div class="players-grid">${slots.join('')}</div>
       <p class="tv-join-hint">Scan the QR code or go to <b>${esc(location.host)}</b> and enter <b>${esc(v.code)}</b></p>
     </div>`);
 
   patch(document.getElementById('l-settings'), host ? settingsHtml() : waitingHtml(v));
+}
+
+function lobbyLinky(v) {
+  const last = v.players[v.players.length - 1];
+  const text = v.players.length > 1 && last
+    ? quip('joined', v.players.length, { name: last.name })
+    : quip('lobby', v.players.length);
+  return linkyHtml(v.players.length > 1 ? 'excited' : 'idle', text, { cls: 'lobby-linky' });
 }
 
 function waitingHtml(v) {
@@ -764,7 +833,7 @@ function renderCard(v) {
       <div class="intro">
         <div class="big-num">${v.cardNo}</div>
         <div class="intro-cat"><span class="cat-badge">${esc(c.catEmoji)} ${esc(c.catName)}</span></div>
-        <div class="muted">Four questions. One link. Write your answers down — they're your clues.</div>
+        ${linkyHtml('excited', quip('cardIntro', v.cardNo, { n: v.cardNo, cat: c.catName }), { cls: 'center' })}
       </div>`;
   } else if (v.phase === 'reveal') {
     main = revealHtml(v);
@@ -807,7 +876,7 @@ function bannerHtml(v) {
     const p = playerById(v.buzz.pid);
     const mine = v.buzz.pid === S.profile.id;
     const how = v.settings.judging === 'auto' ? (mine ? 'Type the link!' : 'is typing the link…') : (mine ? 'Say the link out loud!' : 'say it out loud!');
-    return `<div class="banner"><span class="av">${esc(p?.avatar || '🔗')}</span><span><b>${mine ? 'You' : esc(p?.name || 'Someone')}</b> shouted LINK IT! ${how}</span></div>`;
+    return `<div class="banner">${charHtml(p, 'shout', 'md')}<span><b>${mine ? 'You' : esc(p?.name || 'Someone')}</b> shouted LINK IT! ${how}</span></div>`;
   }
   if (v.phase === 'verdict' && v.verdict) {
     const vd = v.verdict;
@@ -836,8 +905,9 @@ function revealHtml(v) {
         ${c.hint && !c.hintAuto ? `<div class="reveal-clue">🔎 Clue: “${esc(c.hint)}”</div>` : ''}
       </div>
       ${w
-        ? `<div class="winner"><span class="av">${esc(w.avatar)}</span><span>${w.id === S.profile.id ? 'You got it!' : `${esc(w.name)} got it!`}</span><span class="pts">+${r.points} pt${r.points === 1 ? '' : 's'}${r.letter ? ` · letter ${r.letter}` : ''}</span></div>`
-        : '<div class="winner">😱 Nobody found the link!</div>'}
+        ? `<div class="winner">${charHtml(w, 'winner')}<span>${w.id === S.profile.id ? 'You got it!' : `${esc(w.name)} got it!`}</span><span class="pts">+${r.points} pt${r.points === 1 ? '' : 's'}${r.letter ? ` · letter ${r.letter}` : ''}</span></div>`
+        : linkyHtml('sad', quip('nobody', v.cardNo), { cls: 'center' })}
+      ${w ? linkyHtml('cheering', quip('correct', v.cardNo, { name: w.id === S.profile.id ? 'You' : w.name }), { cls: 'center' }) : ''}
       ${spelled ? `<div class="winner" style="color:var(--sun);font-size:1.5rem">🎉 ${esc(w.name)} spelled LINKME!</div>` : ''}
       <div class="sheet-wrap">
         <table class="sheet">
@@ -849,7 +919,7 @@ function revealHtml(v) {
               const p = playerById(row.pid);
               const n = row.correct.filter(Boolean).length;
               return `<tr class="${row.pid === S.profile.id ? 'me' : ''}">
-                <th><span class="av" style="--pc:${p.color}">${esc(p.avatar)}</span>${esc(p.name)}</th>
+                <th>${charHtml(p, n >= 3 ? 'happy' : n === 0 ? 'out' : 'idle', 'sm')}${esc(p.name)}</th>
                 ${row.answers.map((a, i) => `<td class="${a ? (row.correct[i] ? 'ok' : 'no') : 'blank'}">${a ? esc(a) : '—'}</td>`).join('')}
                 <td class="tot">${n}/4</td>
               </tr>`;
@@ -865,7 +935,7 @@ function overHtml(v) {
   const [p1, p2, p3] = sorted;
   const step = (p, cls, n) => p ? `
     <div class="step ${cls}">
-      <span class="av">${esc(p.avatar)}</span>
+      ${charHtml(p, n === 1 ? 'winner' : 'happy', 'lg')}
       <span class="nm">${esc(p.name)}</span>
       <span class="sc">${p.score} pts</span>
       <div class="block">${n}</div>
@@ -874,11 +944,12 @@ function overHtml(v) {
     <div class="over">
       <h2>🏆 ${p1 ? `${esc(p1.name)} wins!` : 'Game over'}</h2>
       <div class="podium">${step(p2, 'p2', 2)}${step(p1, 'p1', 1)}${step(p3, 'p3', 3)}</div>
+      ${p1 ? linkyHtml('cheering', `${quip('win', p1.letters + p1.score, { name: p1.name })} “${charFor(p1.char).catchphrase}”`, { cls: 'center' }) : ''}
       <div class="standings">
         ${sorted.map((p, i) => `
           <div class="pl ${p.id === S.profile.id ? 'me' : ''}" style="--pc:${p.color}">
             <span class="muted" style="font-family:var(--mono);width:2ch">${i + 1}</span>
-            <span class="av">${esc(p.avatar)}</span>
+            ${charHtml(p, i === 0 ? 'winner' : 'idle', 'sm')}
             <span class="meta"><span class="nm">${esc(p.name)}</span>${lettersHtml(p.letters)}</span>
             <span class="sc">${p.score}</span>
           </div>`).join('')}
@@ -1060,7 +1131,7 @@ function onClick(e) {
   const a = el.dataset.act;
   const g = S.game;
   if (a === 'vote') sfx.vote();
-  else if (!['react', 'avatar', 'mute', 'peek', 'unlock', 'stumped'].includes(a)) sfx.click();
+  else if (!['react', 'char', 'mute', 'peek', 'unlock', 'stumped'].includes(a)) sfx.click();
   switch (a) {
     case 'home': setUrl(null); renderHome(); break;
     case 'host': startHosting(); break;
@@ -1068,12 +1139,17 @@ function onClick(e) {
     case 'packs': renderPacks(app, { onBack: renderHome }); S.screen = 'packs'; break;
     case 'rankings': renderRankings(app, { onBack: renderHome }); S.screen = 'rankings'; break;
     case 'help': showHelp(); break;
-    case 'avatar':
-      S.profile.avatar = el.dataset.v;
+    case 'char': {
+      S.profile.char = el.dataset.v;
       saveProfile(S.profile);
-      el.parentElement.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b === el); b.setAttribute('aria-checked', String(b === el)); });
-      sfx.click();
+      const pick = document.getElementById('char-pick');
+      const scroll = pick?.querySelector('.char-grid')?.scrollTop || 0;
+      if (pick) pick.innerHTML = charPickHtml(true);
+      const grid = pick?.querySelector('.char-grid');
+      if (grid) grid.scrollTop = scroll;
+      sfx.pop();
       break;
+    }
     case 'share': showShare(); break;
     case 'copy': doCopy(); break;
     case 'nshare': doShare(); break;
@@ -1143,7 +1219,13 @@ function onInput(e) {
     const q = S.view.qIdx;
     S.drafts[draftKey(q)] = t.value;
     clearTimeout(S.draftT);
-    S.draftT = setTimeout(() => act({ t: 'draft', q, text: t.value }), 700);
+    // Send straight away if we haven't recently (drives everyone's "typing" bubble),
+    // and always send a trailing update once typing pauses.
+    if (Date.now() - (S.lastDraftSent || 0) > 1500) {
+      S.lastDraftSent = Date.now();
+      act({ t: 'draft', q, text: t.value });
+    }
+    S.draftT = setTimeout(() => { S.lastDraftSent = Date.now(); act({ t: 'draft', q, text: t.value }); }, 700);
     return;
   }
   if (t.dataset.field === 'name') {

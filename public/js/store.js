@@ -1,4 +1,5 @@
 // Small persistence helpers + shared constants.
+import { CHAR_IDS } from './characters.js';
 
 const NS = 'linkme:';
 
@@ -63,8 +64,9 @@ export function getProfile() {
       name: '',
       avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
     };
-    store.set('profile', p);
   }
+  if (!p.char || !CHAR_IDS.includes(p.char)) p.char = CHAR_IDS[Math.floor(Math.random() * CHAR_IDS.length)];
+  store.set('profile', p);
   return p;
 }
 

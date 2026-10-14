@@ -119,7 +119,7 @@ export const RAW_A = {
       'Which iconic British car was designed by Alec Issigonis?', 'Mini'],
     ['Viral dances', 'dances|dance crazes|dance|viral dance|dance moves|tiktok dances',
       'What thread cleans between your teeth?', 'Floss',
-      'Which New York neighbourhood is home to the Apollo Theater?', 'Harlem',
+      'Which New York neighbourhood gave its name to a 2013 viral dance "Shake"?', 'Harlem',
       'What small flatfish is also a verb meaning to pat lightly?', 'Dab',
       'Which wealthy Seoul district did PSY sing about in 2012?', 'Gangnam'],
     ['Emojis', 'emoji|emojis|emoticons|slang emojis',
