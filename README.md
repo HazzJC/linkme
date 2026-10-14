@@ -11,10 +11,12 @@ First to spell **L‑I‑N‑K‑M‑E** wins.
 2. Each question has a long timer (45s on Normal) that **drains faster as more players lock in** — up to 4× when nearly everyone has.
 3. When **everyone** still in has locked in, a **3‑2‑1 countdown** moves to the next question.
 4. At any moment, anyone can hit **🔗 LINK IT!** and type the link. Earlier is worth more (4 pts on Q1 → 1 pt at the final clue). A wrong link puts you out until the next card; the timer pauses while someone is guessing.
-5. After question 4 comes the **final clue** — like real Linkee, a short punny nudge towards the connection (e.g. *"Lab legends"* for Famous scientists), plus the link's word count. Custom pack cards without a clue show the link's letter pattern instead. Players can press *I'm stumped* to move on.
+5. After question 4 comes the **final clue**, with a theatrical entrance on every screen: spotlight, envelope, a typed-out clue, word-count tiles and Linky. Like real Linkee, the clue describes *the link itself* (e.g. *"Part of your five-a-day"* for Fruits). Custom pack cards without a clue show the link's letter pattern instead. Players can press *I'm stumped* to move on.
 6. **The reveal** shows the link, the real answers, and a grid of everyone's written answers with ✓/✗ — best enjoyed on the TV.
 
-- **296 cards across 14 categories**: Linkee Classics, Pop Culture, Memes & Internet, Video Games, League of Legends, Biology & Nature, Music, Film & TV, Science & Space, Geography, History, Food & Drink, Sport, Words & Wordplay. The host picks categories (or taps **🎮 Gamer night** for Video Games + League + Memes).
+- **462 cards across 18 categories**: Linkee Classics, Pop Culture, Memes & Internet, Video Games, League of Legends, Anime & Manga, Movies, Football, Nostalgia (90s & 00s), Biology & Nature, Music, Film & TV, Science & Space, Geography, History, Food & Drink, Sport, Words & Wordplay. The host picks categories (or taps **🎮 Gamer night** for Video Games + League + Memes).
+- **Linky, your host**: an animated chain-link mascot who introduces cards, delivers the final clue, cheers winners and heckles stumped rooms.
+- **20 characters to play as**: a hand-drawn cast (Spud, Professor Hoot, Captain Pinch, Byte, Nova…), each with a personality and catchphrase. Characters react live: they think while you type, nod when you lock in, shout when you hit LINK IT!, go dizzy on a wrong guess, sulk when out, and dance with a crown when they win.
 - **Join any time**: friends can join mid-game from the link or QR code and jump straight into the current question.
 - **Instant lobbies**: `?room=LINK-492` links, one-click copy, native share sheet, and a QR code for phone cameras.
 - **Synchronised questions, private answers**: the host's browser runs the game and broadcasts each question; answers stay on each player's device until the reveal. Speed-up timers and 3‑2‑1 countdowns keep things moving.
@@ -93,9 +95,30 @@ page says so.
 Free-tier limits (100k Function requests/day, 5M D1 reads/day, 100k writes/day) are far above
 what a friend group will use.
 
+## Writing good final clues
+
+Real Linkee clues describe **the link**, not the answers: *"Found in jewellery"* → Gem stones, *"Code name POTUS"* → American presidents, *"There are 83 of them in the UK"* → Counties. Our rules (enforced by `npm run check`):
+
+1. Describe the link: a defining fact, a use, where you'd meet it, or a famous association.
+2. It should crack the card once you've got two or more answers.
+3. Eight words or fewer, British English, playful where possible.
+4. Never contain the link or one of its accepted alternatives.
+
+## Checks
+
+```bash
+npm test
+```
+
+```bash
+npm run check
+```
+
+`npm test` runs the game-engine tests (Node's built-in runner). `npm run check` validates the whole deck: duplicates, missing clues, clues or answers that give away the link, clue length and US spellings.
+
 ## Managing the cards
 
-The cards live in `public/js/cards-a.js`, `cards-b.js`, `cards-c.js` (gamer pack) and `cards-d.js` (Linkee Classics + more games), one row per card. Final clues live in `public/js/clues.js` (keyed by card id), or as an optional 11th item on the row:
+The cards live in `public/js/cards-a.js` … `cards-f.js`, one row per card. Final clues live in `public/js/clues.js` (keyed by card id), or as an optional 11th item on the row:
 
 ```js
 ['Link', 'alt answer|another alt',

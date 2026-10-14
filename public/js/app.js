@@ -258,7 +258,7 @@ function hostSettings() {
   const s = { ...base, ...saved };
   s.cats = (s.cats || []).filter((id) => CATEGORIES.some((c) => c.id === id));
   // Switch on categories added since these settings were saved.
-  const known = new Set(saved.knownCats || CATEGORIES.map((c) => c.id).filter((id) => id !== 'lol' && id !== 'classic'));
+  const known = new Set(saved.knownCats || CATEGORIES.map((c) => c.id).filter((id) => !['lol', 'classic', 'anime', 'movies', 'football', 'nostalgia'].includes(id)));
   for (const c of CATEGORIES) if (!known.has(c.id) && !s.cats.includes(c.id)) s.cats.push(c.id);
   s.knownCats = CATEGORIES.map((c) => c.id);
   if (!s.cats.length) s.cats = base.cats;

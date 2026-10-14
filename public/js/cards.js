@@ -2,6 +2,8 @@ import { RAW_A } from './cards-a.js';
 import { RAW_B } from './cards-b.js';
 import { RAW_C } from './cards-c.js';
 import { RAW_D } from './cards-d.js';
+import { RAW_E } from './cards-e.js';
+import { RAW_F } from './cards-f.js';
 import { CLUES } from './clues.js';
 
 export const CATEGORIES = [
@@ -10,6 +12,10 @@ export const CATEGORIES = [
   { id: 'memes', name: 'Memes & Internet', emoji: '🐸', color: '#b5f23d' },
   { id: 'gaming', name: 'Video Games', emoji: '🎮', color: '#a58bff' },
   { id: 'lol', name: 'League of Legends', emoji: '⚔️', color: '#c89b3c' },
+  { id: 'anime', name: 'Anime & Manga', emoji: '🍥', color: '#ff9ecb' },
+  { id: 'movies', name: 'Movies', emoji: '🍿', color: '#ffb347' },
+  { id: 'football', name: 'Football', emoji: '🥅', color: '#5dd39e' },
+  { id: 'nostalgia', name: 'Nostalgia (90s & 00s)', emoji: '📼', color: '#c3a6ff' },
   { id: 'bio', name: 'Biology & Nature', emoji: '🧬', color: '#2ee27a' },
   { id: 'music', name: 'Music', emoji: '🎵', color: '#ffc93c' },
   { id: 'screen', name: 'Film & TV', emoji: '🎬', color: '#ff8a3d' },
@@ -48,7 +54,7 @@ export function autoHint(link) {
 
 function build() {
   const raw = {};
-  for (const src of [RAW_A, RAW_B, RAW_C, RAW_D]) {
+  for (const src of [RAW_A, RAW_B, RAW_C, RAW_D, RAW_E, RAW_F]) {
     for (const [cat, rows] of Object.entries(src)) raw[cat] = [...(raw[cat] || []), ...rows];
   }
   const cards = [];
