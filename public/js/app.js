@@ -486,6 +486,7 @@ async function leaveRoom(silent = false) {
   }
   Object.assign(S, { role: null, code: null, game: null, hostNet: null, client: null, view: null, offsets: [], offset: 0, group: null });
   overlay(null);
+  renderFx('');
   setUrl(null);
   renderHome();
 }
@@ -546,7 +547,14 @@ function feedback(prev, cur) {
     // The previous question ran out of time (rather than everyone locking in).
     const timedOut = prev.phase === 'play' && !prev.countdown && cur.qIdx > prev.qIdx;
     if (timedOut) sfx.timeUp();
-    setTimeout(() => (cur.qIdx >= CLUE_STAGE ? sfx.clueReveal() : sfx.clue()), timedOut ? 350 : 0);
+    const lag = timedOut ? 350 : 0;
+    if (cur.qIdx >= CLUE_STAGE && cur.clueIntro) {
+      setTimeout(() => sfx.drumroll(), lag);
+      setTimeout(() => sfx.tear(), lag + 1300);
+      setTimeout(() => sfx.clueReveal(), lag + 1900);
+    } else {
+      setTimeout(() => (cur.qIdx >= CLUE_STAGE ? sfx.clueReveal() : sfx.clue()), lag);
+    }
   } else if (cur.phase === 'play') {
     const meNow = cur.players.find((p) => p.id === mine);
     const meBefore = prev.players.find((p) => p.id === mine);
@@ -600,6 +608,7 @@ function renderRoom() {
     if (group === 'card') stage.innerHTML = '<div id="s-head"></div><div id="s-timer"></div><div id="s-banner"></div><div id="s-main"></div>';
     if (group === 'over') stage.innerHTML = '<div id="s-over"></div>';
   }
+  if (group !== 'card') renderFx('');
   if (group === 'lobby') renderLobby(v);
   if (group === 'card') renderCard(v);
   if (group === 'over') patch(document.getElementById('s-over'), overHtml(v));
@@ -817,7 +826,7 @@ function renderCard(v) {
 
   const t = v.timer;
   let timer = '';
-  if (t && t.kind !== 'countdown' && ['intro', 'play', 'buzzed', 'reveal'].includes(v.phase)) {
+  if (t && t.kind !== 'countdown' && !(v.phase === 'play' && v.clueIntro) && ['intro', 'play', 'buzzed', 'reveal'].includes(v.phase)) {
     const attrs = `data-end="${t.endsAt}" data-base="${t.base}" data-rate="${t.rate}" data-rem="${t.remaining}" data-paused="${v.paused ? 1 : 0}"`;
     timer = `<div class="row" style="flex-wrap:nowrap">
       <div class="timer ${v.paused ? 'paused' : ''} ${t.rate > 1.05 ? 'fast' : ''}" style="flex:1" ${attrs}><div class="fill"></div></div>
@@ -826,6 +835,7 @@ function renderCard(v) {
   }
   patch(document.getElementById('s-timer'), timer);
   patch(document.getElementById('s-banner'), bannerHtml(v));
+  renderFx(v.phase === 'play' && v.clueIntro ? clueShowHtml(v) : '');
 
   let main;
   if (v.phase === 'intro') {
@@ -841,6 +851,57 @@ function renderCard(v) {
     main = questionsHtml(v, playerOnTv);
   }
   patch(document.getElementById('s-main'), main);
+}
+
+// The theatrical final-clue entrance: spotlight, envelope, typed-out clue, Linky.
+function clueShowHtml(v) {
+  const c = v.card;
+  const n = c.linkWords || 0;
+  const tiles = !c.hintAuto && n
+    ? `<div class="cs-words">${Array.from({ length: n }, (_, i) => `<i style="--i:${i}"></i>`).join('')}<span>${n} word${n === 1 ? '' : 's'}</span></div>` : '';
+  return `<div class="clue-show" role="dialog" aria-label="Final clue: ${esc(c.hint)}">
+    <div class="cs-dim"></div>
+    <div class="cs-stage">
+      <div class="cs-envelope">
+        <div class="env-back"></div>
+        <div class="env-card">
+          <div class="kicker">🔎 Final clue</div>
+          <div class="cs-text" data-type="${esc(c.hint)}" aria-hidden="true"></div>
+          ${tiles}
+        </div>
+        <div class="env-front"><span class="env-seal">🔗</span></div>
+        <div class="env-flap"></div>
+      </div>
+      <div class="cs-host">${linkyHtml('excited', quip('clue', v.cardNo))}</div>
+    </div>
+  </div>`;
+}
+
+// Full-screen effects live in a body-level layer so no animated ancestor can
+// trap their position: fixed.
+function renderFx(html) {
+  const fx = document.getElementById('fx');
+  if (patch(fx, html)) startTypewriters();
+}
+
+// Types out any freshly rendered clue text, letter by letter.
+const TYPE_DELAY_MS = 2050;
+function startTypewriters() {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const el of document.querySelectorAll('.cs-text[data-type]:not([data-started])')) {
+    el.dataset.started = '1';
+    const text = el.dataset.type;
+    if (reduced) { el.textContent = text; continue; }
+    let i = 0;
+    setTimeout(() => {
+      const iv = setInterval(() => {
+        if (!el.isConnected || i >= text.length) { clearInterval(iv); el.classList.add('done'); return; }
+        i++;
+        el.textContent = text.slice(0, i);
+        if (text[i - 1] !== ' ') sfx.type();
+      }, 42);
+    }, TYPE_DELAY_MS);
+  }
 }
 
 function questionsHtml(v, compact) {
@@ -863,7 +924,7 @@ function questionsHtml(v, compact) {
         ${mine}
       </div>`;
   }).join('');
-  return `<div class="clues ${compact ? 'compact-clues' : ''}">${cards}${v.qIdx >= CLUE_STAGE ? hintHtml(c) : ''}</div>`;
+  return `<div class="clues ${compact ? 'compact-clues' : ''}">${cards}${v.qIdx >= CLUE_STAGE && !v.clueIntro ? hintHtml(c) : ''}</div>`;
 }
 
 function bannerHtml(v) {
@@ -999,6 +1060,7 @@ function actionHtml(v) {
       return inner(`<button class="buzzer shout" disabled>GET READY<small>Card ${v.cardNo}</small></button>`);
     case 'play':
       if (my.out) return inner(`<div class="action-note">❌ Wrong link — you're out until the next card.</div>${reactRow()}`);
+      if (v.clueIntro) return inner(`<button class="buzzer shout" disabled>🔎 CLUE INCOMING<small>Get ready…</small></button>`);
       return inner(`${lockArea(v, my)}${shoutBtn(v.paused)}`);
     case 'buzzed':
       if (v.buzz?.pid === my.id) {

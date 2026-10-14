@@ -66,7 +66,7 @@ function build() {
         id,
         cat: cat.id,
         link,
-        hint: clue || CLUES[id] || '',
+        hint: CLUES[id] || clue || '',
         alts: alts ? alts.split('|').map((s) => s.trim()).filter(Boolean) : [],
         clues,
       });

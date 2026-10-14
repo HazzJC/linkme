@@ -94,6 +94,7 @@ test('final clue stage reveals the clue and scores 1 point', () => {
   const p = g.publicState();
   assert.ok(p.card.hint);
   assert.ok(p.card.linkWords >= 1);
+  g.startClueClock(); // skip the entrance animation
   g.buzz('c'); g.answer('c', g.s.card.link); g.clearTimer(); g.applyVerdict();
   assert.equal(g.s.phase, 'reveal');
   assert.equal(g.s.players.c.score, 1);
@@ -160,4 +161,33 @@ test('drafts set a typing flag that locking in clears', () => {
   assert.equal(g.publicState().players.find((p) => p.id === 'a').typing, true);
   g.lock('a', 0, 'Red');
   assert.equal(g.publicState().players.find((p) => p.id === 'a').typing, false);
+});
+
+test('final clue makes a timed entrance before its clock starts', () => {
+  const g = startPlay(makeGame());
+  for (let i = 0; i < 3; i++) { g.clearTimer(); g.advance(); }
+  g.clearTimer(); g.advance(); // → clue stage
+  assert.equal(g.s.qIdx, CLUE_STAGE);
+  assert.equal(g.s.clueIntro, true);
+  let p = g.publicState();
+  assert.equal(p.clueIntro, true);
+  assert.ok(p.card.hint, 'clue text is sent so screens can animate it');
+  assert.notEqual(p.timer?.kind, 'clock', 'question clock is held during the entrance');
+  assert.equal(g.buzz('a'), false, 'no shouting mid-entrance');
+  g.lock('a', CLUE_STAGE, '');
+  assert.ok(!g.s.locks.a, 'no locking mid-entrance');
+  g.startClueClock();
+  p = g.publicState();
+  assert.equal(p.clueIntro, false);
+  assert.equal(p.timer.kind, 'clock');
+  assert.ok(g.buzz('a'), 'shouting allowed once the clue lands');
+});
+
+test('host skip during the clue entrance starts the clue clock', () => {
+  const g = startPlay(makeGame());
+  for (let i = 0; i < 4; i++) { g.clearTimer(); g.advance(); }
+  assert.equal(g.s.clueIntro, true);
+  g.skip();
+  assert.equal(g.s.clueIntro, false);
+  assert.equal(g.s.qIdx, CLUE_STAGE);
 });

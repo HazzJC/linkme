@@ -19,6 +19,7 @@ export const SPEEDS = {
 };
 const SPEEDUP = 3; // timer runs at 1 + SPEEDUP × (fraction of players locked in)
 const COUNTDOWN_MS = 3000;
+export const CLUE_INTRO_MS = 4600; // theatrical final-clue entrance before its timer starts
 const INTRO_MS = 2600;
 const VERDICT_MS = 2800;
 const REVEAL_MS = 22000;
@@ -84,6 +85,7 @@ export class Game {
       qIdx: -1,
       clock: null, // { base, remaining, rate, since } — the per-question timer
       countdown: false,
+      clueIntro: false, // true while the final clue makes its entrance
       locks: {}, // pid -> true for the current question
       answers: {}, // pid -> [a0, a1, a2, a3] written answers for this card
       out: [], // pids who guessed the link wrong this card
@@ -107,7 +109,7 @@ export class Game {
     }
     // Anything that was ticking is now paused; the host resumes when ready.
     if (!g.s.paused) {
-      if (g.s.phase === 'play' && !g.s.countdown && g.s.clock) {
+      if (g.s.phase === 'play' && !g.s.countdown && !g.s.clueIntro && g.s.clock) {
         g.settle();
         g.s.paused = true;
       } else if (g.s.pending) {
@@ -172,7 +174,7 @@ export class Game {
   // (re)schedule the end of the question — or start the 3-2-1 countdown.
   retime() {
     const s = this.s;
-    if (s.phase !== 'play' || s.paused) return;
+    if (s.phase !== 'play' || s.paused || s.clueIntro) return;
     const elig = this.eligibleIds();
     if (!elig.length) { this.reveal(null); return; }
     const locked = elig.filter((id) => s.locks[id]).length;
@@ -320,7 +322,7 @@ export class Game {
   nextCard() {
     const s = this.s;
     this.clearTimer();
-    Object.assign(s, { verdict: null, result: null, buzz: null, locks: {}, answers: {}, out: [], clock: null, countdown: false });
+    Object.assign(s, { verdict: null, result: null, buzz: null, locks: {}, answers: {}, out: [], clock: null, countdown: false, clueIntro: false });
     if (this.isOver() || !s.deck.length) return this.finish();
     s.card = s.deck.shift();
     s.cardNo++;
@@ -340,6 +342,22 @@ export class Game {
     s.countdown = false;
     const base = i < CLUE_STAGE ? this.sp.question : this.sp.clue;
     s.clock = { base, remaining: base, rate: 1, since: Date.now() };
+    if (i === CLUE_STAGE) {
+      // Hold the clock while the clue makes its entrance on every screen.
+      s.clueIntro = true;
+      this.schedule(CLUE_INTRO_MS, 'startClueClock');
+    } else {
+      s.clueIntro = false;
+      this.retime();
+    }
+    this.emit();
+  }
+
+  startClueClock() {
+    const s = this.s;
+    if (s.phase !== 'play' || !s.clueIntro) return;
+    s.clueIntro = false;
+    s.clock.since = Date.now();
     this.retime();
     this.emit();
   }
@@ -354,7 +372,7 @@ export class Game {
   // Player writes an answer (or, on the final clue, says they're stumped).
   lock(pid, q, text) {
     const s = this.s;
-    if (s.phase !== 'play' || q !== s.qIdx || !this.isEligible(pid) || s.locks[pid]) return;
+    if (s.phase !== 'play' || s.clueIntro || q !== s.qIdx || !this.isEligible(pid) || s.locks[pid]) return;
     if (q < CLUE_STAGE) this.writeAnswer(pid, q, text);
     s.locks[pid] = true;
     if (!s.paused) { this.settle(); this.retime(); }
@@ -402,7 +420,7 @@ export class Game {
 
   buzz(pid) {
     const s = this.s;
-    if (s.phase !== 'play' || s.paused || !this.isEligible(pid)) return false;
+    if (s.phase !== 'play' || s.paused || s.clueIntro || !this.isEligible(pid)) return false;
     if (s.countdown) this.cancelCountdown(); else this.settle();
     clearTimeout(this.timer);
     s.pending = null;
@@ -472,6 +490,7 @@ export class Game {
     s.phase = 'reveal';
     s.buzz = null;
     s.countdown = false;
+    s.clueIntro = false;
     const clues = s.card.clues;
     const result = {
       winner: null,
@@ -516,6 +535,7 @@ export class Game {
   skip() {
     const s = this.s;
     if (s.phase === 'intro') { clearTimeout(this.timer); return this.run('firstQuestion'); }
+    if (s.phase === 'play' && s.clueIntro) { clearTimeout(this.timer); s.paused = false; return this.startClueClock(); }
     if (s.phase === 'play') { clearTimeout(this.timer); s.paused = false; return this.advance(); }
     if (s.phase === 'verdict') { clearTimeout(this.timer); return this.run('applyVerdict'); }
     if (s.phase === 'reveal') { clearTimeout(this.timer); return this.run('nextCard'); }
@@ -524,7 +544,7 @@ export class Game {
   togglePause() {
     const s = this.s;
     if (!['intro', 'play', 'reveal'].includes(s.phase)) return;
-    const onClock = s.phase === 'play' && !s.countdown;
+    const onClock = s.phase === 'play' && !s.countdown && !s.clueIntro;
     if (s.paused) {
       s.paused = false;
       if (onClock) { s.clock.since = Date.now(); this.retime(); } else if (s.pending) this.schedule(s.remaining, s.pending);
@@ -580,7 +600,7 @@ export class Game {
     }
     const elig = s.phase === 'lobby' ? [] : this.eligibleIds();
     let timer = null;
-    if (s.phase === 'play' && s.clock && !s.countdown) {
+    if (s.phase === 'play' && s.clock && !s.countdown && !s.clueIntro) {
       const rem = s.paused ? s.clock.remaining : Math.max(0, s.clock.remaining - (now - s.clock.since) * s.clock.rate);
       timer = { kind: 'clock', base: s.clock.base, rate: s.clock.rate, endsAt: now + rem / s.clock.rate, remaining: rem };
     } else if (s.pending || (s.paused && s.remaining)) {
@@ -618,6 +638,7 @@ export class Game {
       card,
       qIdx: s.qIdx,
       countdown: s.countdown,
+      clueIntro: s.clueIntro,
       timer,
       paused: s.paused,
       buzz: s.buzz,
